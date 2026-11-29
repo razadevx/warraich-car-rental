@@ -43,13 +43,15 @@ export function Navbar() {
             <span>WhatsApp</span>
           </a>
           <span className="text-stone-700">|</span>
-          <Link
-            href="/admin"
+          <a
+            href={process.env.NEXT_PUBLIC_PORTAL_URL || "/admin"}
+            target="_blank"
+            rel="noopener noreferrer"
             className="flex items-center gap-1 text-stone-300 hover:text-white transition-colors"
           >
             <UserCircle className="w-3 h-3 text-stone-400" />
-            <span>Staff</span>
-          </Link>
+            <span>Staff Portal</span>
+          </a>
         </div>
       </div>
 

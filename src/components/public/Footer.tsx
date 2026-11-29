@@ -168,9 +168,14 @@ export function Footer() {
             <Link href="/privacy" className="hover:text-slate-400">
               Privacy Policy
             </Link>
-            <Link href="/admin/login" className="hover:text-slate-400">
-              Staff Access
-            </Link>
+            <a
+              href={process.env.NEXT_PUBLIC_PORTAL_URL || "/admin/login"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-slate-400"
+            >
+              Staff Portal
+            </a>
           </div>
         </div>
       </div>
