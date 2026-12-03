@@ -209,8 +209,13 @@ export function MaintenanceManager({ initialRecords, cars }: MaintenanceManagerP
 
       {/* Schedule Maintenance Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-200">
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsModalOpen(false);
+          }}
+        >
+          <div className="bg-white rounded-2xl p-6 sm:p-8 max-w-md w-full max-h-[90vh] overflow-y-auto custom-scrollbar shadow-2xl border border-slate-200">
             <h2 className="text-lg font-bold text-slate-900 mb-1">Schedule Maintenance</h2>
             <p className="text-xs text-slate-500 mb-4">
               Enter vehicle workshop details. The car will be marked unavailable for these dates.

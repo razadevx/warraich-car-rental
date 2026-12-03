@@ -312,7 +312,7 @@ export function PaymentLedgerManager({
   return (
     <div className="space-y-6">
       {/* Header and Action Buttons */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
             Payments & General Ledger
@@ -322,7 +322,7 @@ export function PaymentLedgerManager({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             onClick={() => {
               setActionError(null);
@@ -332,10 +332,10 @@ export function PaymentLedgerManager({
               setParkOwnerPhone("");
               setIsRegisterParkingModalOpen(true);
             }}
-            className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm transition"
+            className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap"
           >
-            <CircleParking className="w-4 h-4" />
-            <span>+ Register Parking Vehicle</span>
+            <CircleParking className="w-4 h-4 shrink-0" />
+            <span>Register Parking</span>
           </button>
 
           <button
@@ -353,91 +353,111 @@ export function PaymentLedgerManager({
               setPaymentDirection("INFLOW");
               setIsAddPaymentModalOpen(true);
             }}
-            className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition"
+            className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" />
-            <span>+ Record Payment / Transaction</span>
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Record Payment</span>
           </button>
         </div>
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         {/* Total Inflow */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col justify-between gap-2 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
               Total Cash Inflow
             </span>
-            <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
+            <div className="w-7 h-7 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
+              <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
+            </div>
           </div>
-          <div className="text-xl font-black text-emerald-600">
-            {formatCurrency(stats.totalInflow, "PKR")}
+          <div>
+            <div className="text-xl font-black text-emerald-600 tabular-nums truncate">
+              {formatCurrency(stats.totalInflow, "PKR")}
+            </div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5">Rentals, parking & deposits</div>
           </div>
-          <div className="text-[10px] text-slate-500">Rentals, parking & deposits</div>
         </div>
 
         {/* Total Outflow */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Total Outflow / Costs
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col justify-between gap-2 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              Total Outflow
             </span>
-            <ArrowUpRight className="w-4 h-4 text-red-600" />
+            <div className="w-7 h-7 rounded-lg bg-red-50 flex items-center justify-center shrink-0">
+              <ArrowUpRight className="w-4 h-4 text-red-600" />
+            </div>
           </div>
-          <div className="text-xl font-black text-red-600">
-            {formatCurrency(stats.totalOutflow, "PKR")}
+          <div>
+            <div className="text-xl font-black text-red-600 tabular-nums truncate">
+              {formatCurrency(stats.totalOutflow, "PKR")}
+            </div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5">Oil, refunds & expenses</div>
           </div>
-          <div className="text-[10px] text-slate-500">Maintenance, oil, refunds & exp.</div>
         </div>
 
         {/* Net Cash Flow */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col justify-between gap-2 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
               Net Operating Balance
             </span>
-            <Banknote className="w-4 h-4 text-blue-600" />
+            <div className="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center shrink-0">
+              <Banknote className="w-4 h-4 text-blue-600" />
+            </div>
           </div>
-          <div className={`text-xl font-black ${stats.netCashFlow >= 0 ? "text-slate-900" : "text-red-600"}`}>
-            {formatCurrency(stats.netCashFlow, "PKR")}
+          <div>
+            <div className={`text-xl font-black tabular-nums truncate ${stats.netCashFlow >= 0 ? "text-slate-900" : "text-red-600"}`}>
+              {formatCurrency(stats.netCashFlow, "PKR")}
+            </div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5">Net in-hand / bank funds</div>
           </div>
-          <div className="text-[10px] text-slate-500">Net in-hand / bank funds</div>
         </div>
 
         {/* Monthly Parking Collected */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col justify-between gap-2 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
               Monthly Parking Fees
             </span>
-            <CircleParking className="w-4 h-4 text-purple-600" />
+            <div className="w-7 h-7 rounded-lg bg-purple-50 flex items-center justify-center shrink-0">
+              <CircleParking className="w-4 h-4 text-purple-600" />
+            </div>
           </div>
-          <div className="text-xl font-black text-purple-600">
-            {formatCurrency(stats.parkingCollected, "PKR")}
+          <div>
+            <div className="text-xl font-black text-purple-600 tabular-nums truncate">
+              {formatCurrency(stats.parkingCollected, "PKR")}
+            </div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5">{parkingRecords.length} registered vehicles</div>
           </div>
-          <div className="text-[10px] text-slate-500">{parkingRecords.length} registered vehicles</div>
         </div>
 
         {/* Mobil Oil & Maintenance */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col justify-between gap-2 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
               Mobil Oil & Service
             </span>
-            <Wrench className="w-4 h-4 text-amber-600" />
+            <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center shrink-0">
+              <Wrench className="w-4 h-4 text-amber-600" />
+            </div>
           </div>
-          <div className="text-xl font-black text-amber-600">
-            {formatCurrency(stats.oilMaintenanceCost, "PKR")}
+          <div>
+            <div className="text-xl font-black text-amber-600 tabular-nums truncate">
+              {formatCurrency(stats.oilMaintenanceCost, "PKR")}
+            </div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5">Fleet oil changes & repairs</div>
           </div>
-          <div className="text-[10px] text-slate-500">Fleet oil changes & repairs</div>
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        {/* Category Tabs */}
-        <div className="flex flex-wrap gap-1.5 text-xs">
+      {/* Filter Tabs and Search Toolbar (Clean Two-Row Card — Zero Wrapping Issues) */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        {/* Top Row: Scrollable Category Tabs */}
+        <div className="px-4 pt-3 pb-2.5 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
             { id: "ALL", label: "All Transactions" },
             { id: "RENTAL", label: "Car Rentals" },
@@ -449,10 +469,10 @@ export function PaymentLedgerManager({
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-1.5 rounded-xl font-bold transition ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap shrink-0 ${
                 activeTab === tab.id
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  ? "bg-slate-900 text-white shadow-sm"
+                  : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
               }`}
             >
               {tab.label}
@@ -460,30 +480,36 @@ export function PaymentLedgerManager({
           ))}
         </div>
 
-        {/* Search & Method Selector */}
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+        {/* Bottom Row: Search Input, Method Filter & Count */}
+        <div className="p-3.5 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search receipt #, customer, car..."
+              placeholder="Search receipt #, customer, plate, bank ref..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 bg-white w-48 sm:w-64"
+              className="w-full pl-10 pr-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-white transition"
             />
           </div>
 
-          <select
-            value={methodFilter}
-            onChange={(e) => setMethodFilter(e.target.value)}
-            className="text-xs rounded-xl border border-slate-300 py-1.5 px-2.5 bg-white text-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900"
-          >
-            <option value="ALL">All Methods</option>
-            <option value="CASH">Cash</option>
-            <option value="BANK_TRANSFER">Bank Transfer</option>
-            <option value="POS">POS / Card</option>
-            <option value="CHEQUE">Cheque</option>
-          </select>
+          <div className="flex items-center justify-between sm:justify-end gap-3">
+            <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+              Showing <span className="font-bold text-slate-900">{filteredPayments.length}</span> of {payments.length}
+            </span>
+
+            <select
+              value={methodFilter}
+              onChange={(e) => setMethodFilter(e.target.value)}
+              className="text-xs rounded-xl border border-slate-200 py-2 px-3 bg-white text-slate-700 font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+            >
+              <option value="ALL">All Methods</option>
+              <option value="CASH">Cash</option>
+              <option value="BANK_TRANSFER">Bank Transfer</option>
+              <option value="POS">POS / Card</option>
+              <option value="CHEQUE">Cheque</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -619,7 +645,7 @@ export function PaymentLedgerManager({
 
                       {/* Amount */}
                       <td
-                        className={`py-3.5 px-4 text-right font-black text-sm ${
+                        className={`py-3.5 px-4 text-right font-black text-sm whitespace-nowrap tabular-nums ${
                           isOutflow ? "text-red-600" : "text-emerald-700"
                         }`}
                       >
@@ -628,19 +654,20 @@ export function PaymentLedgerManager({
                       </td>
 
                       {/* View & Print Receipt */}
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
                         <button
                           onClick={() => setViewingReceipt(p)}
-                          className="inline-flex items-center gap-1 p-1.5 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-slate-100 transition"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-700 bg-slate-100 hover:bg-slate-900 hover:text-white text-[11px] font-bold transition"
                           title="Print / View Official Voucher"
                         >
-                          <Printer className="w-4 h-4" />
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>Voucher</span>
                         </button>
                       </td>
 
                       {/* Admin Void */}
                       {userRole === "ADMIN" && (
-                        <td className="py-3.5 px-4 text-center">
+                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           <button
                             onClick={() => handleDeletePayment(p.id)}
                             disabled={deletingId === p.id}
@@ -668,25 +695,32 @@ export function PaymentLedgerManager({
       {/* MODAL 1: RECORD PAYMENT / TRANSACTION                                     */}
       {/* ========================================================================= */}
       {isAddPaymentModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl space-y-5 my-8">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsAddPaymentModalOpen(false);
+          }}
+        >
+          <div className="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-slate-100 bg-white">
               <div>
-                <h3 className="text-lg font-black text-slate-900">Record Ledger Transaction</h3>
-                <p className="text-xs text-slate-500">
+                <h3 className="text-base font-black text-slate-900">Record Ledger Transaction</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
                   Add rental advances, parking fees, deposits, Mobil oil service, or expenses.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setIsAddPaymentModalOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:bg-slate-100"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {actionError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-semibold flex items-center gap-2">
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-4">
+              {actionError && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-semibold flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{actionError}</span>
               </div>
@@ -956,13 +990,14 @@ export function PaymentLedgerManager({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl flex items-center gap-2 shadow"
+                  className="px-5 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl flex items-center gap-2 shadow-sm"
                 >
                   {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Save Transaction & Issue Voucher</span>
                 </button>
               </div>
             </form>
+            </div>
           </div>
         </div>
       )}
@@ -971,27 +1006,34 @@ export function PaymentLedgerManager({
       {/* MODAL 2: REGISTER NEW MONTHLY PARKING SUBSCRIBER                          */}
       {/* ========================================================================= */}
       {isRegisterParkingModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-5 my-8">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsRegisterParkingModalOpen(false);
+          }}
+        >
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-slate-100 bg-white">
               <div>
-                <h3 className="text-lg font-black text-slate-900">
+                <h3 className="text-base font-black text-slate-900">
                   Register Monthly Parking Vehicle
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Add monthly subscriber to Warraich Motors parking yard & take initial fee.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setIsRegisterParkingModalOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:bg-slate-100"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {actionError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-semibold flex items-center gap-2">
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-4">
+              {actionError && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-semibold flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{actionError}</span>
               </div>
@@ -1137,13 +1179,14 @@ export function PaymentLedgerManager({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl flex items-center gap-2 shadow"
+                  className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl flex items-center gap-2 shadow-sm"
                 >
                   {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Register & Save</span>
                 </button>
               </div>
             </form>
+            </div>
           </div>
         </div>
       )}
@@ -1152,32 +1195,43 @@ export function PaymentLedgerManager({
       {/* MODAL 3: BRANDED RECEIPT / VOUCHER VIEW & PRINT                           */}
       {/* ========================================================================= */}
       {viewingReceipt && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-6 my-8 print:m-0 print:p-0 print:shadow-none">
-            {/* Modal Controls (Hidden in Print) */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 print:hidden">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Official Transaction Voucher
-              </span>
-              <div className="flex items-center gap-2">
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setViewingReceipt(null);
+          }}
+        >
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden print:max-h-none print:shadow-none print:border-none">
+            {/* Pinned Modal Controls (Always Visible, Hidden in Print) */}
+            <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-slate-200 bg-white print:hidden">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600 truncate">
+                  Official Transaction Voucher
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
                 <button
+                  type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition"
+                  className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-black text-white text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-sm"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Receipt</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setViewingReceipt(null)}
-                  className="p-1 rounded-full text-slate-400 hover:bg-slate-100"
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                  aria-label="Close voucher"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            {/* Printable Voucher Paper */}
-            <div className="border border-slate-200 rounded-2xl p-6 bg-slate-50/50 space-y-5 text-slate-800 font-sans print:border-none print:p-0">
+            {/* Scrollable Printable Voucher Body */}
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-5 sm:p-6 bg-slate-50/40 print:p-0 print:overflow-visible">
+              <div className="printable-sheet border border-slate-200 rounded-2xl p-6 bg-white space-y-5 text-slate-800 font-sans shadow-sm print:border-none print:shadow-none print:p-0">
               {/* Header */}
               <div className="text-center border-b border-slate-200 pb-4">
                 <h2 className="text-xl font-black tracking-tight text-slate-900 uppercase">
@@ -1295,6 +1349,7 @@ export function PaymentLedgerManager({
                   <div className="border-t border-slate-300 w-32 mx-auto mb-1"></div>
                   Authorized Staff (Warraich Motors)
                 </div>
+              </div>
               </div>
             </div>
           </div>

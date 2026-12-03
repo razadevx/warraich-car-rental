@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -16,16 +17,20 @@ import {
   Settings,
   LogOut,
   ExternalLink,
+  Menu,
+  X,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 
-interface AdminSidebarProps {
+interface AdminShellProps {
   userRole?: string;
   userName?: string;
+  children: React.ReactNode;
 }
 
-export function AdminSidebar({ userRole, userName }: AdminSidebarProps) {
+export function AdminShell({ userRole, userName, children }: AdminShellProps) {
   const pathname = usePathname();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const navItems = [
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
@@ -42,70 +47,115 @@ export function AdminSidebar({ userRole, userName }: AdminSidebarProps) {
       : []),
   ];
 
-  return (
-    <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0 min-h-screen border-r border-slate-800">
-      {/* Brand */}
-      <div className="p-5 border-b border-slate-800">
-        <div className="flex items-center gap-3">
-          <div className="relative w-10 h-10 shrink-0">
+  const currentNav =
+    navItems.find((item) => item.href === pathname) ||
+    navItems.find((item) => item.href !== "/admin" && pathname.startsWith(item.href));
+
+  const initials = (userName || "WM")
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const SidebarContent = ({ onNavigate }: { onNavigate?: () => void }) => (
+    <div className="flex flex-col h-full bg-slate-950 text-slate-300 border-r border-slate-800/80">
+      {/* Brand Header */}
+      <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800/80 shrink-0">
+        <Link
+          href="/admin"
+          onClick={onNavigate}
+          className="flex items-center gap-3 min-w-0 flex-1"
+        >
+          <div className="relative w-9 h-9 shrink-0 rounded-lg bg-white/5 p-1 ring-1 ring-white/10">
             <Image
               src="/Warraich-Motors-logo.png"
               alt="Warraich Motors Gujrat"
               fill
-              className="object-contain"
+              className="object-contain p-0.5"
             />
           </div>
-          <div>
-            <div className="font-bold text-sm text-white tracking-tight leading-none">
+          <div className="min-w-0 flex-1">
+            <div className="font-extrabold text-[13px] text-white tracking-tight leading-tight truncate">
               WARRAICH <span className="text-brand-300">MOTORS</span>
             </div>
-            <div className="text-[10px] font-semibold text-brand-300 uppercase tracking-wider mt-1">
-              Hub Staff Portal ({userRole})
+            <div className="text-[10px] font-semibold text-slate-400 tracking-wide truncate mt-0.5">
+              Staff Portal &bull; Gujrat
             </div>
           </div>
-        </div>
+        </Link>
+
+        {onNavigate && (
+          <button
+            type="button"
+            onClick={onNavigate}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 lg:hidden shrink-0"
+            aria-label="Close navigation menu"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+      {/* Navigation Links */}
+      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto custom-scrollbar">
+        <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+          Operations
+        </div>
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = pathname === item.href;
+          const isActive =
+            item.href === "/admin"
+              ? pathname === "/admin"
+              : pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+              onClick={onNavigate}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all ${
                 isActive
-                  ? "bg-brand-600 text-white font-semibold"
-                  : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                  ? "bg-brand-600 text-white font-semibold shadow-sm shadow-brand-900/40"
+                  : "text-slate-400 hover:text-white hover:bg-slate-800/70"
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span>{item.label}</span>
+              <Icon
+                className={`w-4 h-4 shrink-0 ${
+                  isActive ? "text-white" : "text-slate-400"
+                }`}
+              />
+              <span className="truncate">{item.label}</span>
             </Link>
           );
         })}
       </nav>
 
       {/* Bottom Profile & Actions */}
-      <div className="p-4 border-t border-slate-800 space-y-3">
-        <Link
-          href="/"
+      <div className="p-3 border-t border-slate-800/80 space-y-2.5 shrink-0 bg-slate-950">
+        <a
+          href={process.env.NEXT_PUBLIC_WEBSITE_URL || "https://warraichmotorsgujrat.com"}
           target="_blank"
-          className="flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition"
+          rel="noopener noreferrer"
+          className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/80 transition"
         >
-          <span>View Public Website</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </Link>
+          <span className="truncate">View Public Website</span>
+          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+        </a>
 
-        <div className="pt-2 border-t border-slate-800/60 flex items-center justify-between">
-          <div className="text-xs truncate max-w-[140px]">
-            <div className="font-bold text-white truncate">{userName || "Staff Member"}</div>
-            <div className="text-[11px] text-slate-500 capitalize">{userRole?.toLowerCase()}</div>
+        <div className="pt-2 border-t border-slate-800/70 flex items-center gap-2.5 px-1">
+          <div className="w-8 h-8 rounded-full bg-brand-600/30 border border-brand-400/30 text-brand-200 flex items-center justify-center text-[11px] font-extrabold shrink-0">
+            {initials}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold text-white truncate">
+              {userName || "Staff Member"}
+            </div>
+            <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+              {userRole || "STAFF"}
+            </div>
           </div>
 
-          <form action={logoutAction}>
+          <form action={logoutAction} className="shrink-0">
             <button
               type="submit"
               title="Sign Out"
@@ -116,6 +166,84 @@ export function AdminSidebar({ userRole, userName }: AdminSidebarProps) {
           </form>
         </div>
       </div>
-    </aside>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-slate-50/90 text-slate-900">
+      {/* Desktop Sticky Sidebar */}
+      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen print:hidden">
+        <SidebarContent />
+      </aside>
+
+      {/* Mobile Slide-Over Sidebar */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside className="relative w-72 max-w-[85vw] h-full z-10 shadow-2xl">
+            <SidebarContent onNavigate={() => setMobileNavOpen(false)} />
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="h-16 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 print:hidden">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="lg:hidden p-2 -ml-1 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2 text-xs min-w-0">
+              <span className="hidden sm:inline font-bold text-slate-400 uppercase tracking-wider">
+                Warraich Portal
+              </span>
+              <span className="hidden sm:inline text-slate-300">/</span>
+              <span className="font-bold text-slate-800 truncate">
+                {currentNav?.label || "Management Hub"}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="hidden sm:flex items-center gap-2 text-xs">
+              <span className="font-bold text-slate-800">{userName}</span>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-brand-50 text-brand-700 border border-brand-200/70 uppercase tracking-wider">
+                {userRole}
+              </span>
+            </div>
+            <div className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center text-[11px] font-bold sm:hidden">
+              {initials}
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+/* Keep legacy AdminSidebar export for backward compatibility */
+export function AdminSidebar({
+  userRole,
+  userName,
+}: {
+  userRole?: string;
+  userName?: string;
+}) {
+  return (
+    <AdminShell userRole={userRole} userName={userName}>
+      {null}
+    </AdminShell>
   );
 }

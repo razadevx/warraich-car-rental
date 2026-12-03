@@ -9,12 +9,9 @@ import {
   Calendar,
   AlertTriangle,
   CreditCard,
-  ArrowRight,
-  TrendingUp,
-  UserCheck,
+  Receipt,
 } from "lucide-react";
 import Link from "next/link";
-import { updateBookingStatusAction } from "@/app/actions/bookings";
 
 export const dynamic = "force-dynamic";
 
@@ -112,9 +109,9 @@ export default async function AdminDashboardPage() {
 
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             Fleet Operations Overview
@@ -123,17 +120,31 @@ export default async function AdminDashboardPage() {
             Real-time status of Warraich Motors fleet, reservations, and customer collections.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/invoices"
+            className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm transition"
+          >
+            <Receipt className="w-3.5 h-3.5 text-brand-600" />
+            <span>Invoices</span>
+          </Link>
+          <Link
+            href="/admin/payments"
+            className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm transition"
+          >
+            <CreditCard className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Payments</span>
+          </Link>
           <Link
             href="/admin/cars"
-            className="inline-flex items-center gap-1.5 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition"
+            className="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm transition"
           >
-            <Car className="w-3.5 h-3.5" />
+            <Car className="w-3.5 h-3.5 text-slate-600" />
             <span>Manage Fleet</span>
           </Link>
           <Link
             href="/admin/bookings"
-            className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow transition"
+            className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm transition"
           >
             <Calendar className="w-3.5 h-3.5" />
             <span>All Bookings</span>
@@ -142,68 +153,122 @@ export default async function AdminDashboardPage() {
       </div>
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         {/* Total Fleet */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Fleet</span>
-            <Car className="w-4 h-4 text-blue-600" />
+        <Link
+          href="/admin/cars"
+          className="bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-slate-300 shadow-sm hover:shadow transition flex flex-col justify-between gap-2 min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+              Fleet
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center shrink-0">
+              <Car className="w-3.5 h-3.5 text-blue-600" />
+            </div>
           </div>
-          <div className="text-2xl font-black text-slate-900">{totalCars}</div>
-          <div className="text-[11px] text-slate-500">{availableCars} currently available</div>
-        </div>
+          <div>
+            <div className="text-2xl font-black text-slate-900 tabular-nums">{totalCars}</div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5">{availableCars} currently available</div>
+          </div>
+        </Link>
 
         {/* Pending Requests */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-600">Pending</span>
-            <Clock className="w-4 h-4 text-amber-500" />
+        <Link
+          href="/admin/bookings"
+          className="bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-amber-300 shadow-sm hover:shadow transition flex flex-col justify-between gap-2 min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 truncate">
+              Pending
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center shrink-0">
+              <Clock className="w-3.5 h-3.5 text-amber-500" />
+            </div>
           </div>
-          <div className="text-2xl font-black text-amber-600">{pendingRequests}</div>
-          <div className="text-[11px] text-slate-500">Require staff approval</div>
-        </div>
+          <div>
+            <div className="text-2xl font-black text-amber-600 tabular-nums">{pendingRequests}</div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5">Require staff approval</div>
+          </div>
+        </Link>
 
         {/* Active Rentals */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">Active</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+        <Link
+          href="/admin/bookings"
+          className="bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-emerald-300 shadow-sm hover:shadow transition flex flex-col justify-between gap-2 min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 truncate">
+              Active
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+            </div>
           </div>
-          <div className="text-2xl font-black text-emerald-600">{activeRentals}</div>
-          <div className="text-[11px] text-slate-500">Out with customers</div>
-        </div>
+          <div>
+            <div className="text-2xl font-black text-emerald-600 tabular-nums">{activeRentals}</div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5">Out with customers</div>
+          </div>
+        </Link>
 
         {/* Upcoming Pickups */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-600">Pickups</span>
-            <Calendar className="w-4 h-4 text-blue-500" />
+        <Link
+          href="/admin/calendar"
+          className="bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-blue-300 shadow-sm hover:shadow transition flex flex-col justify-between gap-2 min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 truncate">
+              Pickups
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center shrink-0">
+              <Calendar className="w-3.5 h-3.5 text-blue-500" />
+            </div>
           </div>
-          <div className="text-2xl font-black text-blue-600">{upcomingPickups}</div>
-          <div className="text-[11px] text-slate-500">Confirmed upcoming</div>
-        </div>
+          <div>
+            <div className="text-2xl font-black text-blue-600 tabular-nums">{upcomingPickups}</div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5">Confirmed upcoming</div>
+          </div>
+        </Link>
 
         {/* Due Returns */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold uppercase tracking-wider text-purple-600">Due Today</span>
-            <AlertTriangle className="w-4 h-4 text-purple-500" />
+        <Link
+          href="/admin/bookings"
+          className="bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-purple-300 shadow-sm hover:shadow transition flex flex-col justify-between gap-2 min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-purple-600 truncate">
+              Due Today
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-purple-50 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-3.5 h-3.5 text-purple-500" />
+            </div>
           </div>
-          <div className="text-2xl font-black text-purple-600">{dueReturns}</div>
-          <div className="text-[11px] text-slate-500">Expiring returns</div>
-        </div>
+          <div>
+            <div className="text-2xl font-black text-purple-600 tabular-nums">{dueReturns}</div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5">Expiring returns</div>
+          </div>
+        </Link>
 
         {/* Outstanding Balances */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Receivable</span>
-            <CreditCard className="w-4 h-4 text-emerald-600" />
+        <Link
+          href="/admin/payments"
+          className="bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-emerald-300 shadow-sm hover:shadow transition flex flex-col justify-between gap-2 min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 truncate">
+              Receivable
+            </span>
+            <div className="w-7 h-7 rounded-lg bg-emerald-50 flex items-center justify-center shrink-0">
+              <CreditCard className="w-3.5 h-3.5 text-emerald-600" />
+            </div>
           </div>
-          <div className="text-lg font-black text-slate-900 truncate">
-            {formatCurrency(totalOutstanding, "PKR")}
+          <div>
+            <div className="text-xl font-black text-slate-900 truncate tabular-nums">
+              {formatCurrency(totalOutstanding, "PKR")}
+            </div>
+            <div className="text-[11px] text-slate-500 truncate mt-0.5">Uncollected balances</div>
           </div>
-          <div className="text-[11px] text-slate-500">Uncollected balances</div>
-        </div>
+        </Link>
       </div>
 
       {/* Main Tables Row */}

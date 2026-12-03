@@ -234,8 +234,12 @@ export function InvoiceManager({
   // Filtered list
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
-      if (statusFilter !== "ALL" && inv.status !== statusFilter) {
-        return false;
+      if (statusFilter !== "ALL") {
+        if (statusFilter === "UNPAID") {
+          if (inv.status !== "UNPAID" && inv.status !== "ISSUED") return false;
+        } else if (inv.status !== statusFilter) {
+          return false;
+        }
       }
       if (searchTerm) {
         const q = searchTerm.toLowerCase();
@@ -260,9 +264,13 @@ export function InvoiceManager({
     });
   }, [invoices, statusFilter, searchTerm]);
 
-  // Aggregate stats
+  // Aggregate stats & status counts
   const stats = useMemo(() => {
     const totalCount = invoices.length;
+    const unpaidCount = invoices.filter((i) => i.status === "UNPAID" || i.status === "ISSUED").length;
+    const partialCount = invoices.filter((i) => i.status === "PARTIAL").length;
+    const paidCount = invoices.filter((i) => i.status === "PAID").length;
+    const cancelledCount = invoices.filter((i) => i.status === "CANCELLED").length;
     const totalInvoiced = invoices.reduce(
       (sum, i) => sum + Number(i.grandTotal || 0),
       0
@@ -275,8 +283,34 @@ export function InvoiceManager({
       (sum, i) => sum + Number(i.balanceDue || 0),
       0
     );
-    return { totalCount, totalInvoiced, totalAdvance, totalBalance };
+    return {
+      totalCount,
+      unpaidCount,
+      partialCount,
+      paidCount,
+      cancelledCount,
+      totalInvoiced,
+      totalAdvance,
+      totalBalance,
+    };
   }, [invoices]);
+
+  // Quick-fill helpers for existing Customer & Car
+  const handleSelectCustomer = (cId: string) => {
+    const c = customers.find((item) => item.id === cId);
+    if (!c) return;
+    setCustomerName(c.fullName || "");
+    setCustomerPhone(c.phone || "");
+    if (c.drivingLicenceDetails) setCustomerCnic(c.drivingLicenceDetails);
+  };
+
+  const handleSelectCar = (carId: string) => {
+    const car = cars.find((item) => item.id === carId);
+    if (!car) return;
+    setVehicleMakeModel(`${car.make} ${car.model}`);
+    setModelYearNumber(`${car.year} / ${car.registrationNumber}`);
+    if (car.dailyRate) setRentPerDay(Number(car.dailyRate));
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -416,39 +450,54 @@ export function InvoiceManager({
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="relative w-full md:w-96">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search invoice #, customer, phone, car, plate..."
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition"
-          />
-        </div>
-
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto pb-1 md:pb-0">
+      {/* Filter & Search Toolbar (Clean Two-Row Card — Zero Wrapping Issues) */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div className="px-4 pt-3 pb-2.5 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
-            { id: "ALL", label: "All Invoices" },
-            { id: "UNPAID", label: "Unpaid" },
-            { id: "PARTIAL", label: "Partial" },
-            { id: "PAID", label: "Paid" },
-            { id: "CANCELLED", label: "Cancelled" },
+            { id: "ALL", label: "All Invoices", count: stats.totalCount },
+            { id: "UNPAID", label: "Unpaid", count: stats.unpaidCount },
+            { id: "PARTIAL", label: "Partial", count: stats.partialCount },
+            { id: "PAID", label: "Paid", count: stats.paidCount },
+            { id: "CANCELLED", label: "Cancelled", count: stats.cancelledCount },
           ].map((tab) => (
             <button
               key={tab.id}
               onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                 statusFilter === tab.id
                   ? "bg-slate-900 text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
               }`}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
+                  statusFilter === tab.id
+                    ? "bg-white/15 text-white"
+                    : "bg-white text-slate-500"
+                }`}
+              >
+                {tab.count}
+              </span>
             </button>
           ))}
+        </div>
+
+        <div className="p-3.5 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search invoice #, customer, CNIC, phone, car, plate..."
+              className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition"
+            />
+          </div>
+
+          <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+            Showing <span className="font-bold text-slate-900">{filteredInvoices.length}</span> of {invoices.length} invoices
+          </span>
         </div>
       </div>
 
@@ -561,12 +610,12 @@ export function InvoiceManager({
                       </td>
 
                       {/* Financials */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 whitespace-nowrap tabular-nums">
                         <div className="font-extrabold text-slate-900">
                           {formatCurrency(grand)}
                         </div>
                         <div className="text-[11px] text-emerald-600 font-semibold">
-                          Advance: {formatCurrency(adv)}
+                          Adv: {formatCurrency(adv)}
                         </div>
                         {bal > 0 ? (
                           <div className="text-[11px] text-amber-600 font-bold">
@@ -580,47 +629,55 @@ export function InvoiceManager({
                       </td>
 
                       {/* Status */}
-                      <td className="py-3.5 px-4">
-                        <div className="space-y-1">
-                          {getStatusBadge(inv.status)}
-                          <select
-                            value={inv.status}
-                            onChange={(e) =>
-                              handleStatusChange(inv.id, e.target.value)
-                            }
-                            className="block w-full text-[10px] bg-slate-50 border border-slate-200 rounded py-0.5 px-1 text-slate-600 focus:outline-none"
-                          >
-                            <option value="UNPAID">UNPAID</option>
-                            <option value="PARTIAL">PARTIAL</option>
-                            <option value="PAID">PAID</option>
-                            <option value="CANCELLED">CANCELLED</option>
-                          </select>
-                        </div>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <select
+                          value={inv.status === "ISSUED" ? "UNPAID" : inv.status}
+                          onChange={(e) =>
+                            handleStatusChange(inv.id, e.target.value)
+                          }
+                          aria-label="Invoice status"
+                          className={`text-[11px] font-bold rounded-full py-1 px-2.5 border cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition ${
+                            inv.status === "PAID"
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : inv.status === "PARTIAL"
+                              ? "bg-amber-50 text-amber-800 border-amber-200"
+                              : inv.status === "CANCELLED"
+                              ? "bg-slate-100 text-slate-600 border-slate-300"
+                              : "bg-blue-50 text-blue-800 border-blue-200"
+                          }`}
+                        >
+                          <option value="UNPAID">UNPAID</option>
+                          <option value="PARTIAL">PARTIAL</option>
+                          <option value="PAID">PAID</option>
+                          <option value="CANCELLED">CANCELLED</option>
+                        </select>
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
-                        <button
-                          onClick={() => setSelectedInvoice(inv)}
-                          className="px-2.5 py-1.5 bg-slate-900 hover:bg-black text-white rounded-lg text-[11px] font-bold shadow-sm transition inline-flex items-center gap-1"
-                          title="Print or view Proforma Invoice Voucher"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          <span>View & Print</span>
-                        </button>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => setSelectedInvoice(inv)}
+                            className="px-2.5 py-1.5 bg-slate-900 hover:bg-black text-white rounded-lg text-[11px] font-bold shadow-sm transition inline-flex items-center gap-1.5"
+                            title="Print or view Proforma Invoice Voucher"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Print</span>
+                          </button>
 
-                        <button
-                          onClick={() => handleDeleteInvoice(inv)}
-                          disabled={deletingId === inv.id}
-                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                          title="Move to trash"
-                        >
-                          {deletingId === inv.id ? (
-                            <Loader2 className="w-4 h-4 animate-spin text-red-600" />
-                          ) : (
-                            <Trash2 className="w-4 h-4" />
-                          )}
-                        </button>
+                          <button
+                            onClick={() => handleDeleteInvoice(inv)}
+                            disabled={deletingId === inv.id}
+                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                            title="Move to trash"
+                          >
+                            {deletingId === inv.id ? (
+                              <Loader2 className="w-4 h-4 animate-spin text-red-600" />
+                            ) : (
+                              <Trash2 className="w-4 h-4" />
+                            )}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -635,11 +692,17 @@ export function InvoiceManager({
       {/* MODAL 1: CREATE PROFORMA INVOICE                                          */}
       {/* ========================================================================= */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 my-8">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-brand-50 flex items-center justify-center text-brand-600">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsCreateModalOpen(false);
+          }}
+        >
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            {/* Pinned Modal Header */}
+            <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-slate-100 bg-white">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-brand-50 flex items-center justify-center text-brand-600 shrink-0">
                   <Receipt className="w-5 h-5" />
                 </div>
                 <div>
@@ -647,53 +710,88 @@ export function InvoiceManager({
                     Generate Proforma Invoice
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Create an official Warraich Motors vehicle rental billing
-                    voucher
+                    Create an official Warraich Motors vehicle rental billing voucher
                   </p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg transition"
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {formError && (
-              <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{formError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleCreateInvoice} className="space-y-5 mt-4">
-              {/* Optional: Link to Existing Booking */}
-              {bookings.length > 0 && (
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center justify-between">
-                    <span>Prefill from Existing Booking (Optional)</span>
-                    <span className="text-[10px] text-slate-400 font-normal">
-                      Auto-populates customer, car, dates & rates
-                    </span>
-                  </label>
-                  <select
-                    value={selectedBookingId}
-                    onChange={(e) => handleSelectBooking(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                  >
-                    <option value="">
-                      -- Select an active booking or enter manually --
-                    </option>
-                    {bookings.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.bookingReference} — {b.customer?.fullName} (
-                        {b.car?.make} {b.car?.model})
-                      </option>
-                    ))}
-                  </select>
+            {/* Scrollable Modal Body */}
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-6">
+              {formError && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{formError}</span>
                 </div>
               )}
+
+              <form onSubmit={handleCreateInvoice} className="space-y-5">
+                {/* Quick Prefill Options: Booking / Customer / Fleet Car */}
+                {(bookings.length > 0 || customers.length > 0 || cars.length > 0) && (
+                  <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                    <div className="text-[11px] font-bold text-slate-700 flex items-center justify-between">
+                      <span>Quick Prefill (Optional)</span>
+                      <span className="text-[10px] text-slate-400 font-normal">
+                        Select a booking, customer, or vehicle to auto-fill
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {bookings.length > 0 && (
+                        <select
+                          value={selectedBookingId}
+                          onChange={(e) => handleSelectBooking(e.target.value)}
+                          className="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                        >
+                          <option value="">From Booking...</option>
+                          {bookings.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.bookingReference} — {b.customer?.fullName}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {customers.length > 0 && (
+                        <select
+                          defaultValue=""
+                          onChange={(e) => {
+                            if (e.target.value) handleSelectCustomer(e.target.value);
+                          }}
+                          className="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                        >
+                          <option value="">From Customer...</option>
+                          {customers.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.fullName} ({c.phone})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {cars.length > 0 && (
+                        <select
+                          defaultValue=""
+                          onChange={(e) => {
+                            if (e.target.value) handleSelectCar(e.target.value);
+                          }}
+                          className="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                        >
+                          <option value="">From Fleet Car...</option>
+                          {cars.map((car) => (
+                            <option key={car.id} value={car.id}>
+                              {car.make} {car.model} ({car.registrationNumber})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  </div>
+                )}
 
               {/* Section 1: Customer Info */}
               <div>
@@ -991,7 +1089,7 @@ export function InvoiceManager({
               </div>
 
               {/* Actions */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
@@ -1017,7 +1115,8 @@ export function InvoiceManager({
                   )}
                 </button>
               </div>
-            </form>
+              </form>
+            </div>
           </div>
         </div>
       )}
@@ -1026,40 +1125,50 @@ export function InvoiceManager({
       {/* MODAL 2: PRINTABLE PROFORMA INVOICE VOUCHER (CLIENT EXCEL SPECIFICATION)  */}
       {/* ========================================================================= */}
       {selectedInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 my-8">
-            {/* Top Toolbar (Hidden when printing) */}
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 mb-6 print:hidden">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedInvoice(null);
+          }}
+        >
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden print:max-h-none print:shadow-none print:border-none">
+            {/* Pinned Top Toolbar (Always Visible, Hidden when printing) */}
+            <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-slate-200 bg-white print:hidden">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs font-extrabold text-slate-600 uppercase tracking-wider truncate">
                   Proforma Invoice Voucher
                 </span>
-                <span className="font-mono text-xs font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded">
+                <span className="font-mono text-xs font-bold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-lg shrink-0">
                   {selectedInvoice.invoiceNumber}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
+                  type="button"
                   onClick={() => window.print()}
                   className="px-4 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition"
                 >
                   <Printer className="w-4 h-4" />
-                  <span>Print Proforma Invoice</span>
+                  <span>Print Proforma</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSelectedInvoice(null)}
-                  className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition"
+                  className="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 transition"
+                  aria-label="Close invoice"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            {/* PRINTABLE INVOICE SHEET (Matches exact proforma spreadsheet layout) */}
-            <div className="printable-proforma-sheet bg-white text-slate-900 font-sans">
-              {/* Header */}
-              <div className="border-b-2 border-slate-900 pb-4 mb-4">
-                <div className="flex items-center justify-between">
+            {/* Scrollable Body Containing Printable Sheet */}
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-5 sm:p-8 bg-slate-50/40 print:p-0 print:overflow-visible">
+              {/* PRINTABLE INVOICE SHEET (Matches exact proforma spreadsheet layout) */}
+              <div className="printable-proforma-sheet bg-white text-slate-900 font-sans p-6 rounded-xl border border-slate-200 shadow-sm print:border-none print:shadow-none print:p-0">
+                {/* Header */}
+                <div className="border-b-2 border-slate-900 pb-4 mb-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="relative w-14 h-14 shrink-0">
                       <Image
@@ -1358,6 +1467,7 @@ export function InvoiceManager({
                     Warraich Motors Gujrat
                   </div>
                 </div>
+              </div>
               </div>
             </div>
           </div>

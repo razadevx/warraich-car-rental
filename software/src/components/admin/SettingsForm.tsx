@@ -70,12 +70,12 @@ export function SettingsForm({ initialSettings, initialTrashItems = [] }: Settin
   return (
     <div className="space-y-6">
       {/* Settings Top Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         <button
           onClick={() => setActiveTab("settings")}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
             activeTab === "settings"
-              ? "bg-slate-900 text-white shadow-xs"
+              ? "bg-slate-900 text-white shadow-sm"
               : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
           }`}
         >
@@ -87,11 +87,15 @@ export function SettingsForm({ initialSettings, initialTrashItems = [] }: Settin
           onClick={() => setActiveTab("trash")}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
             activeTab === "trash"
-              ? "bg-red-600 text-white shadow-xs"
+              ? "bg-red-600 text-white shadow-sm"
               : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
           }`}
         >
-          <Trash2 className="w-4 h-4 text-red-500" />
+          <Trash2
+            className={`w-4 h-4 ${
+              activeTab === "trash" ? "text-white" : "text-red-500"
+            }`}
+          />
           <span>Trash Can & Recycle Bin</span>
           {initialTrashItems.length > 0 && (
             <span
