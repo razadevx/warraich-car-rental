@@ -99,7 +99,7 @@ export async function submitVehicleInspectionAction(input: {
       });
 
       return record;
-    });
+    }, { maxWait: 10000, timeout: 25000 });
 
     // 4. If logOilCostToLedger is enabled, record payment entry in ledger
     if (input.oilChanged && input.oilCost && input.oilCost > 0 && input.logOilCostToLedger) {

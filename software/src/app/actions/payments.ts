@@ -157,7 +157,7 @@ export async function recordPaymentAction(input: {
       });
 
       return payment;
-    });
+    }, { maxWait: 10000, timeout: 25000 });
 
     revalidatePath("/admin/bookings");
     revalidatePath("/admin/payments");

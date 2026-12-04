@@ -158,7 +158,7 @@ export async function updateBookingStatusAction(input: {
       });
 
       return booking;
-    });
+    }, { maxWait: 10000, timeout: 25000 });
 
     revalidatePath("/admin/bookings");
     revalidatePath("/admin");
