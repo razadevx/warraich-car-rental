@@ -15,7 +15,7 @@ export async function submitPublicBookingAction(formData: {
   pickupLocation: string;
   returnLocation: string;
   fullName: string;
-  email: string;
+  email?: string;
   phone: string;
   address?: string;
   nationalIdOrPassport?: string;
@@ -48,6 +48,26 @@ export async function submitPublicBookingAction(formData: {
 
     revalidatePath("/admin/bookings");
     revalidatePath("/admin");
+
+    try {
+      await prisma.activityLog.create({
+        data: {
+          userName: formData.fullName,
+          userRole: "PUBLIC",
+          module: "BOOKING",
+          action: "CREATED",
+          entityId: booking.id,
+          entityLabel: booking.bookingReference,
+          description: `Online booking ${booking.bookingReference} submitted by ${formData.fullName} (PKR ${Number(booking.totalAmount).toLocaleString()})`,
+          metadata: JSON.stringify({
+            carId: formData.carId,
+            pickupDateTime: formData.pickupDateTime,
+            returnDateTime: formData.returnDateTime,
+            totalAmount: Number(booking.totalAmount),
+          }),
+        },
+      });
+    } catch {}
 
     return {
       success: true,

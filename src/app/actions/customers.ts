@@ -21,7 +21,7 @@ export async function updateCustomerAction(id: string, formData: any) {
       data: {
         fullName: data.fullName,
         phone: data.phone,
-        email: data.email.toLowerCase().trim(),
+        email: (data.email || "").toLowerCase().trim(),
         address: data.address || null,
         drivingLicenceDetails: data.drivingLicenceDetails || null,
         internalNotes: data.internalNotes || null,
@@ -50,7 +50,7 @@ export async function createCustomerAction(formData: any) {
       data: {
         fullName: data.fullName,
         phone: data.phone,
-        email: data.email.toLowerCase().trim(),
+        email: (data.email || "").toLowerCase().trim(),
         address: data.address || null,
         drivingLicenceDetails: data.drivingLicenceDetails || null,
         internalNotes: data.internalNotes || null,

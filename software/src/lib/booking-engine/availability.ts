@@ -166,7 +166,7 @@ export interface CreateBookingInput {
   returnLocation: string;
   fullName: string;
   phone: string;
-  email: string;
+  email?: string;
   address?: string;
   nationalIdOrPassport?: string;
   customerNotes?: string;
@@ -221,6 +221,7 @@ export async function createBookingSafe(input: CreateBookingInput) {
         status: { in: blockingStatuses },
         pickupDateTime: { lt: bufferedReqReturn },
         returnDateTime: { gt: bufferedReqPickup },
+        isDeleted: false,
       },
     });
 
@@ -241,6 +242,7 @@ export async function createBookingSafe(input: CreateBookingInput) {
           { endDateTime: null },
           { endDateTime: { gt: pickup } },
         ],
+        isDeleted: false,
       },
     });
 
@@ -284,18 +286,27 @@ export async function createBookingSafe(input: CreateBookingInput) {
     );
 
     // 7. Find or create Customer record
+    const cleanEmail = input.email ? input.email.toLowerCase().trim() : "";
+    const cleanPhone = input.phone.trim();
+
     let customer = await tx.customer.findFirst({
-      where: {
-        OR: [{ email: input.email.toLowerCase().trim() }, { phone: input.phone.trim() }],
-      },
+      where: cleanEmail
+        ? {
+            isDeleted: false,
+            OR: [{ email: cleanEmail }, { phone: cleanPhone }],
+          }
+        : {
+            isDeleted: false,
+            phone: cleanPhone,
+          },
     });
 
     if (!customer) {
       customer = await tx.customer.create({
         data: {
           fullName: input.fullName.trim(),
-          email: input.email.toLowerCase().trim(),
-          phone: input.phone.trim(),
+          email: cleanEmail,
+          phone: cleanPhone,
           address: input.address?.trim() || null,
           drivingLicenceDetails: input.nationalIdOrPassport?.trim() || null,
         },
@@ -306,6 +317,7 @@ export async function createBookingSafe(input: CreateBookingInput) {
         where: { id: customer.id },
         data: {
           fullName: input.fullName.trim(),
+          email: cleanEmail || customer.email,
           address: input.address?.trim() || customer.address,
           drivingLicenceDetails: input.nationalIdOrPassport?.trim() || customer.drivingLicenceDetails,
         },
@@ -360,5 +372,5 @@ export async function createBookingSafe(input: CreateBookingInput) {
     });
 
     return booking;
-  });
+  }, { maxWait: 10000, timeout: 25000 });
 }

@@ -21,7 +21,7 @@ export const createBookingRequestSchema = z
     pickupLocation: z.string().min(2, "Pickup location is required"),
     returnLocation: z.string().min(2, "Return location is required"),
     fullName: z.string().min(2, "Full name must be at least 2 characters"),
-    email: z.string().email("Valid email address is required"),
+    email: z.string().trim().email("Valid email address is required").optional().or(z.literal("")),
     phone: z.string().min(7, "Valid phone number is required"),
     address: z.string().optional(),
     nationalIdOrPassport: z.string().optional(),

@@ -288,7 +288,7 @@ export function BookingForm({ car, extras, initialPickup, initialReturn }: Booki
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Email Address *
+                Email Address
               </label>
               <input
                 type="email"
@@ -296,7 +296,6 @@ export function BookingForm({ car, extras, initialPickup, initialReturn }: Booki
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 py-2 px-3 text-sm focus:ring-2 focus:ring-brand-500"
-                required
               />
             </div>
 

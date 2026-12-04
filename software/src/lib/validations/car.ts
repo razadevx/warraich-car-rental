@@ -24,7 +24,7 @@ export const carFormSchema = z.object({
 export const customerUpdateSchema = z.object({
   fullName: z.string().min(2, "Full name is required"),
   phone: z.string().min(7, "Phone number is required"),
-  email: z.string().email("Valid email is required"),
+  email: z.string().trim().email("Valid email is required").optional().or(z.literal("")),
   address: z.string().optional(),
   drivingLicenceDetails: z.string().optional(),
   internalNotes: z.string().optional(),

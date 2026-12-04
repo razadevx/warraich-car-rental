@@ -165,7 +165,7 @@ export function QuickActionsBar({
     const res = await createCustomerAction({
       fullName: custName,
       phone: custPhone,
-      email: custEmail || `${custPhone.replace(/[^0-9]/g, "") || "client"}@warraichmotors.pk`,
+      email: custEmail.trim(),
       address: custAddress,
       drivingLicenceDetails: custCnic,
       internalNotes: custNotes,

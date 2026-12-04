@@ -197,10 +197,7 @@ export async function createAdminBookingAction(input: {
 }) {
   const staff = await requireAuth(["ADMIN", "STAFF"]);
 
-  const emailToUse =
-    input.email && input.email.trim()
-      ? input.email.trim()
-      : `${input.phone.replace(/[^0-9]/g, "") || "guest"}@warraichmotors.pk`;
+  const emailToUse = input.email ? input.email.trim() : "";
 
   try {
     const booking = await createBookingSafe({
