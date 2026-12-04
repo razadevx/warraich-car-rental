@@ -161,8 +161,18 @@ export async function updateBookingStatusAction(input: {
     }, { maxWait: 10000, timeout: 25000 });
 
     revalidatePath("/admin/bookings");
+    revalidatePath("/admin/invoices");
     revalidatePath("/admin");
     revalidatePath(`/booking/${existingBooking.bookingReference}`);
+
+    if (input.status === "COMPLETED") {
+      try {
+        const { syncFinalInvoiceForBooking } = await import("./invoices");
+        await syncFinalInvoiceForBooking(existingBooking.id, true);
+      } catch (invErr) {
+        console.warn("Auto-invoice generation on completion failed:", invErr);
+      }
+    }
 
     await logActivity({
       userId: staffUser.id,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import {
   Receipt,
@@ -24,13 +24,16 @@ import {
   ArrowRight,
   ShieldCheck,
   Building,
+  Download,
+  Copy,
+  Check,
 } from "lucide-react";
 import {
   createInvoiceAction,
   updateInvoiceStatusAction,
   deleteInvoiceAction,
 } from "@/app/actions/invoices";
-import Image from "next/image";
+import { toPng, toBlob } from "html-to-image";
 
 interface InvoiceManagerProps {
   initialInvoices: Array<any>;
@@ -50,6 +53,62 @@ export function InvoiceManager({
   const [invoices, setInvoices] = useState(initialInvoices);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+
+  useEffect(() => {
+    setInvoices(initialInvoices);
+  }, [initialInvoices]);
+
+  const invoiceSheetRef = useRef<HTMLDivElement>(null);
+  const [isExportingPng, setIsExportingPng] = useState(false);
+  const [copiedPng, setCopiedPng] = useState(false);
+
+  const isFinalInvoice = (inv: any) =>
+    inv?.booking?.status === "COMPLETED" ||
+    Boolean(inv?.notes && inv.notes.includes("Final Invoice"));
+
+  const handleDownloadPng = async () => {
+    if (!invoiceSheetRef.current || !selectedInvoice) return;
+    setIsExportingPng(true);
+    try {
+      const dataUrl = await toPng(invoiceSheetRef.current, {
+        cacheBust: true,
+        backgroundColor: "#ffffff",
+        pixelRatio: 2,
+      });
+      const link = document.createElement("a");
+      link.download = `${selectedInvoice.invoiceNumber || "invoice"}.png`;
+      link.href = dataUrl;
+      link.click();
+    } catch (err) {
+      console.error("Failed to download PNG:", err);
+      alert("Could not export invoice PNG. Please try printing instead.");
+    } finally {
+      setIsExportingPng(false);
+    }
+  };
+
+  const handleCopyPng = async () => {
+    if (!invoiceSheetRef.current || !selectedInvoice) return;
+    setIsExportingPng(true);
+    try {
+      const blob = await toBlob(invoiceSheetRef.current, {
+        cacheBust: true,
+        backgroundColor: "#ffffff",
+        pixelRatio: 2,
+      });
+      if (!blob) throw new Error("Failed to generate PNG image");
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": blob }),
+      ]);
+      setCopiedPng(true);
+      setTimeout(() => setCopiedPng(false), 2500);
+    } catch (err) {
+      console.error("Failed to copy PNG:", err);
+      alert("Clipboard image copy is blocked or unsupported in this browser. Try Download PNG instead.");
+    } finally {
+      setIsExportingPng(false);
+    }
+  };
 
   // Create Modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -548,9 +607,29 @@ export function InvoiceManager({
                           {formatDate(inv.invoiceDate)}
                         </div>
                         {inv.bookingId && (
-                          <span className="inline-block px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded text-[9px] font-semibold mt-1">
-                            Linked to Booking
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1 mt-1">
+                            <span
+                              className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                                isFinalInvoice(inv)
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {isFinalInvoice(inv) ? "Final Invoice" : "Proforma"}
+                            </span>
+                            {inv.booking?.bookingReference && (
+                              <span className="inline-block px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded text-[9px] font-mono font-semibold">
+                                {inv.booking.bookingReference}
+                              </span>
+                            )}
+                            {Array.isArray(inv.booking?.payments) &&
+                              inv.booking.payments.length > 0 && (
+                                <span className="inline-block px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded text-[9px] font-semibold">
+                                  {inv.booking.payments.length} pmt
+                                  {inv.booking.payments.length > 1 ? "s" : ""}
+                                </span>
+                              )}
+                          </div>
                         )}
                       </td>
 
@@ -1133,10 +1212,12 @@ export function InvoiceManager({
         >
           <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden print:max-h-none print:shadow-none print:border-none">
             {/* Pinned Top Toolbar (Always Visible, Hidden when printing) */}
-            <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-slate-200 bg-white print:hidden">
+            <div className="shrink-0 px-6 py-4 flex items-center justify-between gap-2 border-b border-slate-200 bg-white print:hidden">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xs font-extrabold text-slate-600 uppercase tracking-wider truncate">
-                  Proforma Invoice Voucher
+                  {isFinalInvoice(selectedInvoice)
+                    ? "Final Rental Invoice"
+                    : "Proforma Invoice Voucher"}
                 </span>
                 <span className="font-mono text-xs font-bold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-lg shrink-0">
                   {selectedInvoice.invoiceNumber}
@@ -1145,11 +1226,42 @@ export function InvoiceManager({
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
+                  onClick={handleCopyPng}
+                  disabled={isExportingPng}
+                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs flex items-center gap-1.5 transition disabled:opacity-50"
+                >
+                  {copiedPng ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-600" />
+                      <span className="text-emerald-700">Copied PNG</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      <span>Copy PNG</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPng}
+                  disabled={isExportingPng}
+                  className="px-3 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition disabled:opacity-50"
+                >
+                  {isExportingPng ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>Download PNG</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => window.print()}
                   className="px-4 py-2 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition"
                 >
                   <Printer className="w-4 h-4" />
-                  <span>Print Proforma</span>
+                  <span>Print</span>
                 </button>
                 <button
                   type="button"
@@ -1164,26 +1276,28 @@ export function InvoiceManager({
 
             {/* Scrollable Body Containing Printable Sheet */}
             <div className="flex-1 overflow-y-auto custom-scrollbar p-5 sm:p-8 bg-slate-50/40 print:p-0 print:overflow-visible">
-              {/* PRINTABLE INVOICE SHEET (Matches exact proforma spreadsheet layout) */}
-              <div className="printable-proforma-sheet bg-white text-slate-900 font-sans p-6 rounded-xl border border-slate-200 shadow-sm print:border-none print:shadow-none print:p-0">
+              {/* PRINTABLE INVOICE SHEET */}
+              <div
+                ref={invoiceSheetRef}
+                className="printable-proforma-sheet bg-white text-slate-900 font-sans p-6 rounded-xl border border-slate-200 shadow-sm print:border-none print:shadow-none print:p-0"
+              >
                 {/* Header */}
                 <div className="border-b-2 border-slate-900 pb-4 mb-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="relative w-14 h-14 shrink-0">
-                      <Image
-                        src="/Warraich-Motors-logo.png"
-                        alt="Warraich Motors"
-                        fill
-                        className="object-contain"
-                      />
-                    </div>
+                    <img
+                      src="/Warraich-Motors-logo.png"
+                      alt="Warraich Motors"
+                      className="w-14 h-14 object-contain shrink-0"
+                    />
                     <div>
                       <h1 className="text-xl font-black tracking-tight text-slate-900 leading-tight">
                         WARRAICH MOTORS & RENT A CAR
                       </h1>
                       <div className="text-xs font-extrabold uppercase tracking-widest text-brand-700">
-                        VEHICLE RENTAL — PROFORMA INVOICE
+                        {isFinalInvoice(selectedInvoice)
+                          ? "VEHICLE RENTAL — FINAL INVOICE"
+                          : "VEHICLE RENTAL — PROFORMA INVOICE"}
                       </div>
                       <div className="text-[11px] text-slate-600 mt-0.5">
                         Ramtalai Chowk, Near Old Fruit Mandi, Gujrat
@@ -1204,6 +1318,16 @@ export function InvoiceManager({
                         {selectedInvoice.invoiceNumber}
                       </span>
                     </div>
+                    {selectedInvoice.booking?.bookingReference && (
+                      <div className="text-[11px] mt-0.5">
+                        <span className="font-bold text-slate-500">
+                          Booking Ref:{" "}
+                        </span>
+                        <span className="font-mono font-bold text-slate-800">
+                          {selectedInvoice.booking.bookingReference}
+                        </span>
+                      </div>
+                    )}
                     <div className="text-[11px] mt-0.5">
                       <span className="font-bold text-slate-500">Date: </span>
                       <span className="font-semibold text-slate-800">
@@ -1354,16 +1478,50 @@ export function InvoiceManager({
                       </td>
                     </tr>
 
+                    {Array.isArray(selectedInvoice.booking?.extras) &&
+                      selectedInvoice.booking.extras.map((extra: any) => (
+                        <tr key={extra.id}>
+                          <td className="py-2 px-3 text-slate-700 font-medium">
+                            {extra.description}
+                          </td>
+                          <td className="py-2 px-3 text-center text-slate-600">
+                            {extra.quantity || 1}
+                          </td>
+                          <td className="py-2 px-3 text-right text-slate-600">
+                            {formatCurrency(extra.unitPrice)}
+                          </td>
+                          <td className="py-2 px-3 text-right font-semibold text-slate-800">
+                            + {formatCurrency(extra.totalPrice)}
+                          </td>
+                        </tr>
+                      ))}
+
                     {Number(selectedInvoice.otherCharges) > 0 && (
                       <tr>
                         <td
                           colSpan={3}
                           className="py-2 px-3 text-slate-600 italic"
                         >
-                          Other Charges / Security Deposit
+                          {Array.isArray(selectedInvoice.booking?.extras) &&
+                          selectedInvoice.booking.extras.length > 0
+                            ? "Additional Charges / Security Deposit (excl. itemized extras)"
+                            : "Other Charges / Security Deposit"}
                         </td>
                         <td className="py-2 px-3 text-right font-semibold text-slate-800">
-                          + {formatCurrency(selectedInvoice.otherCharges)}
+                          +{" "}
+                          {formatCurrency(
+                            Math.max(
+                              0,
+                              Number(selectedInvoice.otherCharges) -
+                                (Array.isArray(selectedInvoice.booking?.extras)
+                                  ? selectedInvoice.booking.extras.reduce(
+                                      (s: number, e: any) =>
+                                        s + Number(e.totalPrice || 0),
+                                      0
+                                    )
+                                  : 0)
+                            )
+                          )}
                         </td>
                       </tr>
                     )}
@@ -1399,7 +1557,7 @@ export function InvoiceManager({
                         colSpan={3}
                         className="py-2 px-3 text-emerald-800 text-right uppercase text-[11px] font-bold"
                       >
-                        Advance Paid:
+                        Total Paid:
                       </td>
                       <td className="py-2 px-3 text-right font-bold text-emerald-700">
                         {formatCurrency(selectedInvoice.advancePaid)}
@@ -1411,7 +1569,9 @@ export function InvoiceManager({
                         colSpan={3}
                         className="py-2.5 px-3 text-amber-900 text-right uppercase text-[11px]"
                       >
-                        Balance Due (Payable on Return):
+                        {Number(selectedInvoice.balanceDue) <= 0
+                          ? "Balance Due (Settled):"
+                          : "Balance Due:"}
                       </td>
                       <td className="py-2.5 px-3 text-right font-black text-amber-800 text-base">
                         {formatCurrency(selectedInvoice.balanceDue)}
@@ -1421,10 +1581,100 @@ export function InvoiceManager({
                 </table>
               </div>
 
+              {/* Payment History & Receipts Table (for linked bookings) */}
+              {Array.isArray(selectedInvoice.booking?.payments) &&
+                selectedInvoice.booking.payments.length > 0 && (
+                  <div className="border border-slate-300 rounded-lg overflow-hidden mb-5">
+                    <div className="bg-slate-900 text-white px-3 py-2 text-[10px] font-bold uppercase tracking-wider flex items-center justify-between">
+                      <span>Payment History &amp; Receipts</span>
+                      <span>
+                        {selectedInvoice.booking.payments.length} Transaction(s)
+                      </span>
+                    </div>
+                    <table className="w-full text-xs">
+                      <thead className="bg-slate-100 text-slate-700 text-[10px] font-bold uppercase">
+                        <tr>
+                          <th className="py-2 px-3 text-left">Date &amp; Time</th>
+                          <th className="py-2 px-3 text-left">Receipt #</th>
+                          <th className="py-2 px-3 text-left">Category</th>
+                          <th className="py-2 px-3 text-left">Method / Ref</th>
+                          <th className="py-2 px-3 text-right">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {selectedInvoice.booking.payments.map((pmt: any) => (
+                          <tr key={pmt.id}>
+                            <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                              {formatDateTime(pmt.paidAt)}
+                            </td>
+                            <td className="py-2 px-3 font-mono font-semibold text-slate-800">
+                              {pmt.receiptNumber}
+                            </td>
+                            <td className="py-2 px-3 text-slate-600 uppercase text-[10px] font-bold">
+                              {(pmt.paymentType || "PAYMENT").replace(/_/g, " ")}
+                            </td>
+                            <td className="py-2 px-3 text-slate-600">
+                              {(pmt.method || "").replace(/_/g, " ")}
+                              {pmt.reference ? ` (${pmt.reference})` : ""}
+                            </td>
+                            <td className="py-2 px-3 text-right font-bold text-emerald-700 whitespace-nowrap">
+                              {formatCurrency(pmt.amount)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+              {/* Inspection / Check-in Notes if present */}
+              {Array.isArray(selectedInvoice.booking?.inspections) &&
+                selectedInvoice.booking.inspections[0] && (
+                  <div className="bg-blue-50/60 p-3 rounded-lg border border-blue-200 text-[11px] text-slate-700 mb-5 flex flex-wrap gap-x-6 gap-y-1">
+                    <div>
+                      <span className="font-bold text-slate-800">
+                        Inspection Type:{" "}
+                      </span>
+                      <span>
+                        {selectedInvoice.booking.inspections[0].type}
+                      </span>
+                    </div>
+                    {selectedInvoice.booking.inspections[0].mileage != null && (
+                      <div>
+                        <span className="font-bold text-slate-800">
+                          Mileage:{" "}
+                        </span>
+                        <span>
+                          {selectedInvoice.booking.inspections[0].mileage.toLocaleString()}{" "}
+                          km
+                        </span>
+                      </div>
+                    )}
+                    {selectedInvoice.booking.inspections[0].fuelLevel && (
+                      <div>
+                        <span className="font-bold text-slate-800">Fuel: </span>
+                        <span>
+                          {selectedInvoice.booking.inspections[0].fuelLevel}
+                        </span>
+                      </div>
+                    )}
+                    {selectedInvoice.booking.inspections[0].mobilOilNotes && (
+                      <div>
+                        <span className="font-bold text-slate-800">
+                          Mobil Oil:{" "}
+                        </span>
+                        <span>
+                          {selectedInvoice.booking.inspections[0].mobilOilNotes}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
               {/* Standard Terms and Notes */}
               <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-[10px] text-slate-600 mb-6">
                 <div className="font-bold text-slate-800 uppercase mb-1">
-                  Terms & Conditions:
+                  Terms &amp; Conditions:
                 </div>
                 <ol className="list-decimal pl-4 space-y-0.5">
                   <li>
@@ -1436,8 +1686,9 @@ export function InvoiceManager({
                     applicable) are subject to the rental agreement.
                   </li>
                   <li>
-                    This is a proforma invoice; final charges may be adjusted as
-                    agreed upon vehicle check-in.
+                    {isFinalInvoice(selectedInvoice)
+                      ? "This is the final settled rental invoice reflecting all recorded charges and payments."
+                      : "This is a proforma invoice; final charges may be adjusted as agreed upon vehicle check-in."}
                   </li>
                 </ol>
                 {selectedInvoice.notes && (

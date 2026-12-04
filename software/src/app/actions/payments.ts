@@ -161,7 +161,17 @@ export async function recordPaymentAction(input: {
 
     revalidatePath("/admin/bookings");
     revalidatePath("/admin/payments");
+    revalidatePath("/admin/invoices");
     revalidatePath("/admin");
+
+    if (input.bookingId) {
+      try {
+        const { syncFinalInvoiceForBooking } = await import("./invoices");
+        await syncFinalInvoiceForBooking(input.bookingId, false);
+      } catch (invErr) {
+        console.warn("Invoice payment sync failed:", invErr);
+      }
+    }
 
     await logActivity({
       userId: staff.id,

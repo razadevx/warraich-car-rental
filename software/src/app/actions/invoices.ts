@@ -129,99 +129,173 @@ export async function createInvoiceAction(input: {
   }
 }
 
+export async function syncFinalInvoiceForBooking(bookingId: string, createIfMissing = true) {
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: {
+      customer: true,
+      car: true,
+      payments: {
+        where: { isDeleted: false },
+        orderBy: { paidAt: "desc" },
+      },
+    },
+  });
+
+  if (!booking || booking.isDeleted) {
+    return null;
+  }
+
+  const start = new Date(booking.pickupDateTime);
+  const end = new Date(booking.returnDateTime);
+  const diffHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
+  const days = Math.max(1, Math.ceil(diffHours / 24));
+
+  const totalRent = Number(booking.rentalPrice);
+  const rentPerDay = Math.round(totalRent / days);
+  const otherCharges = Number(booking.extrasTotal) + Number(booking.depositAmount);
+  const discount = Number(booking.discount) || 0;
+  const grandTotal = Number(booking.totalAmount);
+  const advancePaid = Number(booking.amountPaid);
+  const balanceDue = Math.max(0, grandTotal - advancePaid);
+
+  let status = "UNPAID";
+  if (balanceDue === 0 && grandTotal > 0) status = "PAID";
+  else if (advancePaid > 0) status = "PARTIAL";
+
+  const latestMethod = booking.payments?.[0]?.paymentMethod || "CASH";
+  const isFinal = booking.status === "COMPLETED";
+
+  const existing = await prisma.invoice.findFirst({
+    where: { bookingId, isDeleted: false },
+  });
+
+  if (existing) {
+    return await prisma.invoice.update({
+      where: { id: existing.id },
+      data: {
+        rentPerDay,
+        numberOfDays: days,
+        totalRent,
+        otherCharges,
+        discount,
+        grandTotal,
+        advancePaid,
+        balanceDue,
+        status: existing.status === "CANCELLED" ? "CANCELLED" : status,
+        paymentMethod: latestMethod,
+        notes: isFinal
+          ? `Final Invoice — Completed rental (${booking.bookingReference})`
+          : existing.notes || `Proforma Invoice — Booking ${booking.bookingReference}`,
+      },
+    });
+  }
+
+  if (!createIfMissing) return null;
+
+  const invoiceNumber = generateInvoiceNumber();
+
+  return await prisma.invoice.create({
+    data: {
+      invoiceNumber,
+      invoiceDate: new Date(),
+      dueDate: end,
+      currency: booking.currency || "PKR",
+      status,
+      bookingId: booking.id,
+      customerId: booking.customerId,
+      carId: booking.carId,
+      customerName: booking.customer.fullName,
+      customerCnic: booking.customer.drivingLicenceDetails || null,
+      customerPhone: booking.customer.phone,
+      pickupLocation: booking.pickupLocation || "Gujrat Main Hub",
+      dropoffLocation: booking.returnLocation || "Gujrat Main Hub",
+      vehicleColor: "Standard",
+      vehicleMakeModel: `${booking.car.make} ${booking.car.model}`,
+      modelYearNumber: `${booking.car.year} / ${booking.car.registrationNumber}`,
+      rentalStartDate: start,
+      rentalEndDate: end,
+      rentPerDay,
+      numberOfDays: days,
+      totalRent,
+      advancePaid,
+      otherCharges,
+      discount,
+      grandTotal,
+      balanceDue,
+      paymentMethod: latestMethod,
+      notes: isFinal
+        ? `Final Invoice — Completed rental (${booking.bookingReference})`
+        : `Generated from booking reference ${booking.bookingReference}`,
+    },
+  });
+}
+
+export async function syncCompletedBookingInvoices() {
+  try {
+    const completedBookings = await prisma.booking.findMany({
+      where: { status: "COMPLETED", isDeleted: false },
+      select: { id: true },
+    });
+    for (const b of completedBookings) {
+      await syncFinalInvoiceForBooking(b.id, true);
+    }
+
+    // Also sync any active invoices linked to non-completed bookings so payments are up to date
+    const linkedInvoices = await prisma.invoice.findMany({
+      where: {
+        isDeleted: false,
+        bookingId: { not: null },
+      },
+      select: { bookingId: true },
+    });
+    const syncedSet = new Set(completedBookings.map((b) => b.id));
+    for (const inv of linkedInvoices) {
+      if (inv.bookingId && !syncedSet.has(inv.bookingId)) {
+        await syncFinalInvoiceForBooking(inv.bookingId, false);
+        syncedSet.add(inv.bookingId);
+      }
+    }
+  } catch (err) {
+    console.warn("Failed syncing completed booking invoices:", err);
+  }
+}
+
 export async function createInvoiceFromBookingAction(bookingId: string) {
   const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   try {
-    const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: {
-        customer: true,
-        car: true,
-      },
-    });
-
-    if (!booking) {
-      return { success: false, error: "Booking not found" };
-    }
-
-    // Check if an active invoice already exists for this booking
-    const existing = await prisma.invoice.findFirst({
+    const existingBefore = await prisma.invoice.findFirst({
       where: { bookingId, isDeleted: false },
     });
-    if (existing) {
-      return { success: true, invoice: existing, alreadyExisted: true };
+
+    const invoice = await syncFinalInvoiceForBooking(bookingId, true);
+    if (!invoice) {
+      return { success: false, error: "Booking not found" };
     }
-
-    const start = new Date(booking.pickupDateTime);
-    const end = new Date(booking.returnDateTime);
-    const diffHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
-    const days = Math.max(1, Math.ceil(diffHours / 24));
-
-    const totalRent = Number(booking.rentalPrice);
-    const rentPerDay = Math.round(totalRent / days);
-    const otherCharges = Number(booking.extrasTotal) + Number(booking.depositAmount);
-    const discount = Number(booking.discount) || 0;
-    const grandTotal = Number(booking.totalAmount);
-    const advancePaid = Number(booking.amountPaid);
-    const balanceDue = Math.max(0, grandTotal - advancePaid);
-
-    let status = "UNPAID";
-    if (balanceDue === 0 && grandTotal > 0) status = "PAID";
-    else if (advancePaid > 0) status = "PARTIAL";
-
-    const invoiceNumber = generateInvoiceNumber();
-
-    const invoice = await prisma.invoice.create({
-      data: {
-        invoiceNumber,
-        invoiceDate: new Date(),
-        dueDate: end,
-        currency: booking.currency || "PKR",
-        status,
-        bookingId: booking.id,
-        customerId: booking.customerId,
-        carId: booking.carId,
-        customerName: booking.customer.fullName,
-        customerCnic: booking.customer.drivingLicenceDetails || null,
-        customerPhone: booking.customer.phone,
-        pickupLocation: booking.pickupLocation || "Gujrat Main Hub",
-        dropoffLocation: booking.returnLocation || "Gujrat Main Hub",
-        vehicleColor: "Standard",
-        vehicleMakeModel: `${booking.car.make} ${booking.car.model}`,
-        modelYearNumber: `${booking.car.year} / ${booking.car.registrationNumber}`,
-        rentalStartDate: start,
-        rentalEndDate: end,
-        rentPerDay,
-        numberOfDays: days,
-        totalRent,
-        advancePaid,
-        otherCharges,
-        discount,
-        grandTotal,
-        balanceDue,
-        paymentMethod: "CASH",
-        notes: `Generated from booking reference ${booking.bookingReference}`,
-      },
-    });
 
     revalidatePath("/admin/invoices");
     revalidatePath("/admin/bookings");
     revalidatePath("/admin");
 
-    await logActivity({
-      userId: staff.id,
-      userName: staff.name,
-      userRole: staff.role,
-      module: "INVOICE",
-      action: "CREATED",
-      entityId: invoice.id,
-      entityLabel: invoice.invoiceNumber,
-      description: `Created Proforma Invoice ${invoice.invoiceNumber} for ${invoice.customerName} (${invoice.vehicleMakeModel}) — PKR ${grandTotal.toLocaleString()}`,
-      metadata: { grandTotal, advancePaid, balanceDue, status },
-    });
+    if (!existingBefore) {
+      await logActivity({
+        userId: staff.id,
+        userName: staff.name,
+        userRole: staff.role,
+        module: "INVOICE",
+        action: "CREATED",
+        entityId: invoice.id,
+        entityLabel: invoice.invoiceNumber,
+        description: `Generated Invoice ${invoice.invoiceNumber} from booking (${invoice.customerName}) — PKR ${Number(invoice.grandTotal).toLocaleString()}`,
+        metadata: {
+          grandTotal: Number(invoice.grandTotal),
+          balanceDue: Number(invoice.balanceDue),
+        },
+      });
+    }
 
-    return { success: true, invoice };
+    return { success: true, invoice, alreadyExisted: Boolean(existingBefore) };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to generate invoice from booking" };
   }
