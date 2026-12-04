@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireAuth } from "@/lib/auth/session";
 import { revalidatePath } from "next/cache";
 import { softDeleteEntityAction } from "./trash";
+import { logActivity } from "@/lib/activity";
 
 function generateInvoiceNumber(): string {
   const d = new Date();
@@ -38,7 +39,7 @@ export async function createInvoiceAction(input: {
   terms?: string;
   notes?: string;
 }) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   if (!input.customerName || !input.customerPhone || !input.vehicleMakeModel) {
     return { success: false, error: "Please fill required customer and vehicle details" };
@@ -110,6 +111,18 @@ export async function createInvoiceAction(input: {
     revalidatePath("/admin/bookings");
     revalidatePath("/admin");
 
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "INVOICE",
+      action: "CREATED",
+      entityId: invoice.id,
+      entityLabel: invoice.invoiceNumber,
+      description: `Created Proforma Invoice ${invoice.invoiceNumber} for ${invoice.customerName} (${invoice.vehicleMakeModel}) — PKR ${grandTotal.toLocaleString()}`,
+      metadata: { grandTotal, advancePaid, balanceDue, status },
+    });
+
     return { success: true, invoice };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to create invoice" };
@@ -117,7 +130,7 @@ export async function createInvoiceAction(input: {
 }
 
 export async function createInvoiceFromBookingAction(bookingId: string) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   try {
     const booking = await prisma.booking.findUnique({
@@ -196,6 +209,18 @@ export async function createInvoiceFromBookingAction(bookingId: string) {
     revalidatePath("/admin/bookings");
     revalidatePath("/admin");
 
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "INVOICE",
+      action: "CREATED",
+      entityId: invoice.id,
+      entityLabel: invoice.invoiceNumber,
+      description: `Created Proforma Invoice ${invoice.invoiceNumber} for ${invoice.customerName} (${invoice.vehicleMakeModel}) — PKR ${grandTotal.toLocaleString()}`,
+      metadata: { grandTotal, advancePaid, balanceDue, status },
+    });
+
     return { success: true, invoice };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to generate invoice from booking" };
@@ -203,7 +228,7 @@ export async function createInvoiceFromBookingAction(bookingId: string) {
 }
 
 export async function updateInvoiceStatusAction(id: string, status: string) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   try {
     const updated = await prisma.invoice.update({
@@ -211,6 +236,16 @@ export async function updateInvoiceStatusAction(id: string, status: string) {
       data: { status },
     });
     revalidatePath("/admin/invoices");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "INVOICE",
+      action: "STATUS_CHANGED",
+      entityId: updated.id,
+      entityLabel: updated.invoiceNumber,
+      description: `Updated Invoice ${updated.invoiceNumber} (${updated.customerName}) status to ${status}`,
+    });
     return { success: true, invoice: updated };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to update invoice status" };

@@ -14,6 +14,7 @@ import {
   Receipt,
   CircleParking,
   Wrench,
+  Activity,
   Settings,
   LogOut,
   ExternalLink,
@@ -21,14 +22,32 @@ import {
   X,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
+import {
+  QuickActionsBar,
+  QuickActionCar,
+  QuickActionCustomer,
+  QuickActionBooking,
+  QuickActionParking,
+} from "./QuickActionsBar";
 
 interface AdminShellProps {
   userRole?: string;
   userName?: string;
+  quickActionData?: {
+    cars: QuickActionCar[];
+    customers: QuickActionCustomer[];
+    bookings: QuickActionBooking[];
+    parkingRecords: QuickActionParking[];
+  };
   children: React.ReactNode;
 }
 
-export function AdminShell({ userRole, userName, children }: AdminShellProps) {
+export function AdminShell({
+  userRole,
+  userName,
+  quickActionData,
+  children,
+}: AdminShellProps) {
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -42,6 +61,7 @@ export function AdminShell({ userRole, userName, children }: AdminShellProps) {
     { href: "/admin/payments", label: "Payments & Ledger", icon: CreditCard },
     { href: "/admin/invoices", label: "Invoices & Billing", icon: Receipt },
     { href: "/admin/maintenance", label: "Maintenance", icon: Wrench },
+    { href: "/admin/activity", label: "Activity Log", icon: Activity },
     ...(userRole === "ADMIN"
       ? [{ href: "/admin/settings", label: "Business Settings", icon: Settings }]
       : []),
@@ -213,7 +233,15 @@ export function AdminShell({ userRole, userName, children }: AdminShellProps) {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden sm:flex items-center gap-2 text-xs">
+            {quickActionData && (
+              <QuickActionsBar
+                cars={quickActionData.cars}
+                customers={quickActionData.customers}
+                bookings={quickActionData.bookings}
+                parkingRecords={quickActionData.parkingRecords}
+              />
+            )}
+            <div className="hidden 2xl:flex items-center gap-2 text-xs pl-2 border-l border-slate-200">
               <span className="font-bold text-slate-800">{userName}</span>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-brand-50 text-brand-700 border border-brand-200/70 uppercase tracking-wider">
                 {userRole}

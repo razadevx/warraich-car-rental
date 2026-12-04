@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/db";
 import { requireAuth } from "@/lib/auth/session";
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activity";
 
 export async function updateBusinessSettingsAction(formData: {
   companyName: string;
@@ -18,7 +19,7 @@ export async function updateBusinessSettingsAction(formData: {
   cancellationPolicy: string;
 }) {
   // Only ADMIN can modify business settings
-  await requireAuth(["ADMIN"]);
+  const staff = await requireAuth(["ADMIN"]);
 
   try {
     const settings = await prisma.businessSettings.upsert({
@@ -56,6 +57,16 @@ export async function updateBusinessSettingsAction(formData: {
     revalidatePath("/");
     revalidatePath("/terms");
     revalidatePath("/contact");
+
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "SETTINGS",
+      action: "UPDATED",
+      entityLabel: "Business Settings",
+      description: `Updated business settings (${formData.companyName}, buffer: ${formData.turnaroundBufferHours}h)`,
+    });
 
     return { success: true, settings };
   } catch (error: any) {

@@ -7,6 +7,7 @@ import { createBookingSafe, BookingConflictError, CarNotRentableError } from "@/
 import { validateBookingTransition } from "@/lib/booking-engine/state-machine";
 import { revalidatePath } from "next/cache";
 import { BookingStatus } from "@/types";
+import { logActivity } from "@/lib/activity";
 
 export async function submitPublicBookingAction(formData: {
   carId: string;
@@ -48,6 +49,22 @@ export async function submitPublicBookingAction(formData: {
 
     revalidatePath("/admin/bookings");
     revalidatePath("/admin");
+
+    await logActivity({
+      userName: formData.fullName,
+      userRole: "PUBLIC",
+      module: "BOOKING",
+      action: "CREATED",
+      entityId: booking.id,
+      entityLabel: booking.bookingReference,
+      description: `Online booking ${booking.bookingReference} submitted by ${formData.fullName} (PKR ${Number(booking.totalAmount).toLocaleString()})`,
+      metadata: {
+        carId: formData.carId,
+        pickupDateTime: formData.pickupDateTime,
+        returnDateTime: formData.returnDateTime,
+        totalAmount: Number(booking.totalAmount),
+      },
+    });
 
     return {
       success: true,
@@ -147,9 +164,92 @@ export async function updateBookingStatusAction(input: {
     revalidatePath("/admin");
     revalidatePath(`/booking/${existingBooking.bookingReference}`);
 
+    await logActivity({
+      userId: staffUser.id,
+      userName: staffUser.name,
+      userRole: staffUser.role,
+      module: "BOOKING",
+      action: "STATUS_CHANGED",
+      entityId: existingBooking.id,
+      entityLabel: existingBooking.bookingReference,
+      description: `Booking ${existingBooking.bookingReference} (${existingBooking.car.make} ${existingBooking.car.model}) status changed from ${existingBooking.status} to ${input.status}${input.reason ? ` — ${input.reason}` : ""}`,
+      metadata: { fromStatus: existingBooking.status, toStatus: input.status },
+    });
+
     return { success: true, booking: updated };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to update booking status" };
+  }
+}
+
+export async function createAdminBookingAction(input: {
+  carId: string;
+  pickupDateTime: string;
+  returnDateTime: string;
+  pickupLocation: string;
+  returnLocation: string;
+  fullName: string;
+  email?: string;
+  phone: string;
+  address?: string;
+  nationalIdOrPassport?: string;
+  customerNotes?: string;
+}) {
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
+
+  const emailToUse =
+    input.email && input.email.trim()
+      ? input.email.trim()
+      : `${input.phone.replace(/[^0-9]/g, "") || "guest"}@warraichmotors.pk`;
+
+  try {
+    const booking = await createBookingSafe({
+      carId: input.carId,
+      pickupDateTime: input.pickupDateTime,
+      returnDateTime: input.returnDateTime,
+      pickupLocation: input.pickupLocation || "Ramtalai Chowk, Gujrat Hub",
+      returnLocation: input.returnLocation || "Ramtalai Chowk, Gujrat Hub",
+      fullName: input.fullName.trim(),
+      email: emailToUse,
+      phone: input.phone.trim(),
+      address: input.address?.trim() || undefined,
+      nationalIdOrPassport: input.nationalIdOrPassport?.trim() || undefined,
+      customerNotes: input.customerNotes?.trim() || undefined,
+      userId: staff.id,
+    });
+
+    revalidatePath("/admin/bookings");
+    revalidatePath("/admin/calendar");
+    revalidatePath("/admin");
+
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "BOOKING",
+      action: "CREATED",
+      entityId: booking.id,
+      entityLabel: booking.bookingReference,
+      description: `Created booking ${booking.bookingReference} for ${input.fullName} (PKR ${Number(booking.totalAmount).toLocaleString()})`,
+      metadata: {
+        carId: input.carId,
+        pickupDateTime: input.pickupDateTime,
+        returnDateTime: input.returnDateTime,
+        totalAmount: Number(booking.totalAmount),
+      },
+    });
+
+    return {
+      success: true,
+      bookingReference: booking.bookingReference,
+      bookingId: booking.id,
+      totalAmount: Number(booking.totalAmount),
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      error: error.message || "Failed to create booking",
+    };
   }
 }
 

@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { parkingRecordSchema } from "@/lib/validations/booking";
 import { recordPaymentAction } from "@/app/actions/payments";
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activity";
 
 export async function createParkingRecordAction(input: {
   vehiclePlate: string;
@@ -72,6 +73,17 @@ export async function createParkingRecordAction(input: {
     revalidatePath("/admin/payments");
     revalidatePath("/admin");
 
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "PARKING",
+      action: "CREATED",
+      entityId: record.id,
+      entityLabel: record.vehiclePlate,
+      description: `Registered monthly parking vehicle ${record.vehiclePlate} (${record.vehicleModel}) for ${record.ownerName} at PKR ${Number(record.monthlyFee).toLocaleString()}/mo`,
+    });
+
     return { success: true, record };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to create parking subscription" };
@@ -79,13 +91,23 @@ export async function createParkingRecordAction(input: {
 }
 
 export async function updateParkingRecordStatusAction(id: string, status: string) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
   try {
     const updated = await prisma.parkingRecord.update({
       where: { id },
       data: { status },
     });
     revalidatePath("/admin/payments");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "PARKING",
+      action: "STATUS_CHANGED",
+      entityId: updated.id,
+      entityLabel: updated.vehiclePlate,
+      description: `Updated parking subscription ${updated.vehiclePlate} (${updated.ownerName}) status to ${status}`,
+    });
     return { success: true, record: updated };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to update parking status" };

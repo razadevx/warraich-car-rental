@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireAuth } from "@/lib/auth/session";
 import { addPaymentSchema } from "@/lib/validations/booking";
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activity";
 
 function generateReceiptNumber(): string {
   const d = new Date();
@@ -161,6 +162,24 @@ export async function recordPaymentAction(input: {
     revalidatePath("/admin/bookings");
     revalidatePath("/admin/payments");
     revalidatePath("/admin");
+
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "PAYMENT",
+      action: "PAYMENT_RECORDED",
+      entityId: result.id,
+      entityLabel: result.receiptNumber || receiptNumber,
+      description: `${direction === "INFLOW" ? "Received" : "Paid"} PKR ${Number(input.amount).toLocaleString()} (${input.paymentType.replace("_", " ")} via ${input.paymentMethod.replace("_", " ")}) — ${result.customerName || "General"} [${receiptNumber}]`,
+      metadata: {
+        amount: input.amount,
+        direction,
+        paymentType: input.paymentType,
+        paymentMethod: input.paymentMethod,
+        receiptNumber,
+      },
+    });
 
     return { success: true, payment: result };
   } catch (error: any) {

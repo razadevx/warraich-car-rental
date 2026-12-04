@@ -4,9 +4,10 @@ import { prisma } from "@/lib/db";
 import { requireAuth } from "@/lib/auth/session";
 import { customerUpdateSchema } from "@/lib/validations/car";
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activity";
 
 export async function updateCustomerAction(id: string, formData: any) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   const validation = customerUpdateSchema.safeParse(formData);
   if (!validation.success) {
@@ -29,6 +30,16 @@ export async function updateCustomerAction(id: string, formData: any) {
     });
 
     revalidatePath("/admin/customers");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "CUSTOMER",
+      action: "UPDATED",
+      entityId: customer.id,
+      entityLabel: customer.fullName,
+      description: `Updated customer profile for ${customer.fullName} (${customer.phone})`,
+    });
     return { success: true, customer };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to update customer" };
@@ -36,7 +47,7 @@ export async function updateCustomerAction(id: string, formData: any) {
 }
 
 export async function createCustomerAction(formData: any) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   const validation = customerUpdateSchema.safeParse(formData);
   if (!validation.success) {
@@ -58,6 +69,16 @@ export async function createCustomerAction(formData: any) {
     });
 
     revalidatePath("/admin/customers");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "CUSTOMER",
+      action: "CREATED",
+      entityId: customer.id,
+      entityLabel: customer.fullName,
+      description: `Added new customer ${customer.fullName} (${customer.phone})`,
+    });
     return { success: true, customer };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to create customer" };

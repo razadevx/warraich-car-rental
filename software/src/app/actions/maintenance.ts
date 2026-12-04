@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireAuth } from "@/lib/auth/session";
 import { revalidatePath } from "next/cache";
 import { MaintenanceStatus } from "@/types";
+import { logActivity } from "@/lib/activity";
 
 export async function createMaintenanceAction(formData: {
   carId: string;
@@ -13,7 +14,7 @@ export async function createMaintenanceAction(formData: {
   cost?: number;
   status: MaintenanceStatus;
 }) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   if (!formData.carId || !formData.description || !formData.startDateTime) {
     return { success: false, error: "Please fill all required fields" };
@@ -45,6 +46,16 @@ export async function createMaintenanceAction(formData: {
 
     revalidatePath("/admin/maintenance");
     revalidatePath("/admin/cars");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "MAINTENANCE",
+      action: "CREATED",
+      entityId: record.id,
+      entityLabel: formData.description.slice(0, 40),
+      description: `Scheduled maintenance (${formData.status}): ${formData.description}${formData.cost ? ` — Est. PKR ${Number(formData.cost).toLocaleString()}` : ""}`,
+    });
     return { success: true, record };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to schedule maintenance" };
@@ -52,7 +63,7 @@ export async function createMaintenanceAction(formData: {
 }
 
 export async function updateMaintenanceStatusAction(id: string, status: MaintenanceStatus) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   try {
     const updated = await prisma.$transaction(async (tx) => {
@@ -84,6 +95,16 @@ export async function updateMaintenanceStatusAction(id: string, status: Maintena
 
     revalidatePath("/admin/maintenance");
     revalidatePath("/admin/cars");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "MAINTENANCE",
+      action: "STATUS_CHANGED",
+      entityId: updated.id,
+      entityLabel: updated.description.slice(0, 40),
+      description: `Updated maintenance "${updated.description}" status to ${status}`,
+    });
     return { success: true, record: updated };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to update maintenance record" };

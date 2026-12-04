@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   CreditCard,
   Receipt,
+  Activity,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -35,6 +36,7 @@ export default async function AdminDashboardPage() {
   let totalOutstanding = 0;
   let recentPending: any[] = [];
   let activeBookings: any[] = [];
+  let recentActivity: any[] = [];
 
   try {
     const [
@@ -47,6 +49,7 @@ export default async function AdminDashboardPage() {
       allBookings,
       pendingList,
       activeList,
+      activityList,
     ] = await Promise.all([
       prisma.car.count({ where: { isDeleted: false } }),
       prisma.car.count({ where: { operationalStatus: "AVAILABLE", isPublished: true, isDeleted: false } }),
@@ -88,6 +91,10 @@ export default async function AdminDashboardPage() {
         orderBy: { returnDateTime: "asc" },
         take: 5,
       }),
+      prisma.activityLog.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 8,
+      }),
     ]);
 
     totalCars = tc;
@@ -98,6 +105,7 @@ export default async function AdminDashboardPage() {
     dueReturns = dr;
     recentPending = pendingList;
     activeBookings = activeList;
+    recentActivity = activityList;
 
     for (const b of allBookings) {
       const diff = Number(b.totalAmount) - Number(b.amountPaid);
@@ -363,6 +371,51 @@ export default async function AdminDashboardPage() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Recent Activity Log Feed */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-brand-50 flex items-center justify-center text-brand-600">
+              <Activity className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Recent Portal Activity</h2>
+              <p className="text-xs text-slate-500">Latest staff actions, payments, bookings, and fleet updates</p>
+            </div>
+          </div>
+          <Link
+            href="/admin/activity"
+            className="text-xs font-bold text-brand-600 hover:text-brand-700"
+          >
+            Full Activity Log &rarr;
+          </Link>
+        </div>
+
+        {recentActivity.length > 0 ? (
+          <div className="divide-y divide-slate-100">
+            {recentActivity.map((log) => (
+              <div key={log.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-[10px] uppercase shrink-0">
+                    {log.module}
+                  </span>
+                  <span className="text-slate-800 font-medium truncate">{log.description}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[11px] text-slate-500 shrink-0">
+                  <span className="font-bold text-slate-700">{log.userName}</span>
+                  <span>&bull;</span>
+                  <span>{formatDateTime(log.createdAt)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="py-8 text-center text-xs text-slate-500 bg-slate-50 rounded-xl">
+            No activity recorded yet. New bookings, payments, and updates will appear here.
+          </div>
+        )}
       </div>
     </div>
   );

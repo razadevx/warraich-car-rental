@@ -5,9 +5,10 @@ import { requireAuth } from "@/lib/auth/session";
 import { carFormSchema } from "@/lib/validations/car";
 import { revalidatePath } from "next/cache";
 import { OperationalStatus } from "@/types";
+import { logActivity } from "@/lib/activity";
 
 export async function createCarAction(formData: any) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   const validation = carFormSchema.safeParse(formData);
   if (!validation.success) {
@@ -59,6 +60,16 @@ export async function createCarAction(formData: any) {
 
     revalidatePath("/admin/cars");
     revalidatePath("/cars");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "CAR",
+      action: "CREATED",
+      entityId: car.id,
+      entityLabel: `${car.make} ${car.model} (${car.registrationNumber})`,
+      description: `Added vehicle ${car.make} ${car.model} (${car.registrationNumber}) to fleet at PKR ${Number(car.dailyRate).toLocaleString()}/day`,
+    });
     return { success: true, car };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to create vehicle" };
@@ -66,7 +77,7 @@ export async function createCarAction(formData: any) {
 }
 
 export async function updateCarAction(id: string, formData: any) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   const validation = carFormSchema.safeParse(formData);
   if (!validation.success) {
@@ -120,6 +131,16 @@ export async function updateCarAction(id: string, formData: any) {
     revalidatePath("/admin/cars");
     revalidatePath(`/cars/${data.slug}`);
     revalidatePath("/cars");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "CAR",
+      action: "UPDATED",
+      entityId: car.id,
+      entityLabel: `${car.make} ${car.model} (${car.registrationNumber})`,
+      description: `Updated vehicle details & rates for ${car.make} ${car.model} (${car.registrationNumber})`,
+    });
     return { success: true, car };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to update vehicle" };
@@ -127,15 +148,25 @@ export async function updateCarAction(id: string, formData: any) {
 }
 
 export async function toggleCarPublishAction(id: string, isPublished: boolean) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   try {
-    await prisma.car.update({
+    const car = await prisma.car.update({
       where: { id },
       data: { isPublished },
     });
     revalidatePath("/admin/cars");
     revalidatePath("/cars");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "CAR",
+      action: "STATUS_CHANGED",
+      entityId: car.id,
+      entityLabel: `${car.make} ${car.model} (${car.registrationNumber})`,
+      description: `${isPublished ? "Published" : "Unpublished"} ${car.make} ${car.model} (${car.registrationNumber}) on public website`,
+    });
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message };
@@ -143,15 +174,25 @@ export async function toggleCarPublishAction(id: string, isPublished: boolean) {
 }
 
 export async function updateCarOperationalStatusAction(id: string, operationalStatus: OperationalStatus) {
-  await requireAuth(["ADMIN", "STAFF"]);
+  const staff = await requireAuth(["ADMIN", "STAFF"]);
 
   try {
-    await prisma.car.update({
+    const car = await prisma.car.update({
       where: { id },
       data: { operationalStatus },
     });
     revalidatePath("/admin/cars");
     revalidatePath("/cars");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "CAR",
+      action: "STATUS_CHANGED",
+      entityId: car.id,
+      entityLabel: `${car.make} ${car.model} (${car.registrationNumber})`,
+      description: `Changed ${car.make} ${car.model} (${car.registrationNumber}) operational status to ${operationalStatus}`,
+    });
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message };

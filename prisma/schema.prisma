@@ -76,6 +76,7 @@ model User {
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   auditLogs    BookingAuditLog[]
+  activityLogs ActivityLog[]
 }
 
 model Customer {
@@ -406,4 +407,24 @@ model Invoice {
   @@index([status])
   @@index([isDeleted])
   @@index([invoiceDate])
+}
+
+model ActivityLog {
+  id          String   @id @default(uuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName    String   @default("System")
+  userRole    String   @default("SYSTEM")
+  module      String   // BOOKING, CUSTOMER, CAR, PAYMENT, INVOICE, PARKING, MAINTENANCE, INSPECTION, TRASH, SETTINGS, AUTH
+  action      String   // CREATED, UPDATED, STATUS_CHANGED, DELETED, RESTORED, PURGED, PAYMENT_RECORDED, LOGIN, LOGOUT
+  entityId    String?
+  entityLabel String?
+  description String
+  metadata    String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([module])
+  @@index([action])
+  @@index([userId])
 }

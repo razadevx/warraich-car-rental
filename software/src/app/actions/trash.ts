@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/db";
 import { requireAuth } from "@/lib/auth/session";
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activity";
 
 export type TrashEntityType =
   | "CAR"
@@ -134,6 +135,16 @@ export async function softDeleteEntityAction(entityType: TrashEntityType, id: st
 
     revalidatePath("/admin/settings");
     revalidatePath("/admin");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "TRASH",
+      action: "DELETED",
+      entityId: id,
+      entityLabel: entityType,
+      description: `Moved ${entityType} record (${id.slice(0, 8)}) to Trash Can`,
+    });
     return { success: true };
   } catch (error: any) {
     console.error("Soft delete error:", error);
@@ -142,7 +153,7 @@ export async function softDeleteEntityAction(entityType: TrashEntityType, id: st
 }
 
 export async function restoreEntityAction(entityType: TrashEntityType, id: string) {
-  await requireAuth(["ADMIN"]);
+  const staff = await requireAuth(["ADMIN"]);
 
   try {
     switch (entityType) {
@@ -224,6 +235,16 @@ export async function restoreEntityAction(entityType: TrashEntityType, id: strin
 
     revalidatePath("/admin/settings");
     revalidatePath("/admin");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "TRASH",
+      action: "RESTORED",
+      entityId: id,
+      entityLabel: entityType,
+      description: `Restored ${entityType} record (${id.slice(0, 8)}) from Trash Can`,
+    });
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to restore item" };
@@ -231,7 +252,7 @@ export async function restoreEntityAction(entityType: TrashEntityType, id: strin
 }
 
 export async function permanentDeleteEntityAction(entityType: TrashEntityType, id: string) {
-  await requireAuth(["ADMIN"]);
+  const staff = await requireAuth(["ADMIN"]);
 
   try {
     switch (entityType) {
@@ -279,6 +300,16 @@ export async function permanentDeleteEntityAction(entityType: TrashEntityType, i
 
     revalidatePath("/admin/settings");
     revalidatePath("/admin");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "TRASH",
+      action: "PURGED",
+      entityId: id,
+      entityLabel: entityType,
+      description: `Permanently deleted ${entityType} record (${id.slice(0, 8)}) from Trash Can`,
+    });
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to permanently delete item" };
@@ -286,7 +317,7 @@ export async function permanentDeleteEntityAction(entityType: TrashEntityType, i
 }
 
 export async function emptyTrashAction(entityType?: TrashEntityType) {
-  await requireAuth(["ADMIN"]);
+  const staff = await requireAuth(["ADMIN"]);
 
   try {
     if (!entityType || entityType === "PAYMENT") {
@@ -333,6 +364,15 @@ export async function emptyTrashAction(entityType?: TrashEntityType) {
 
     revalidatePath("/admin/settings");
     revalidatePath("/admin");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "TRASH",
+      action: "PURGED",
+      entityLabel: entityType || "ALL",
+      description: `Emptied Trash Can (${entityType ? entityType : "All categories"}) permanently`,
+    });
     return { success: true };
   } catch (error: any) {
     return { success: false, error: error.message || "Failed to empty trash" };

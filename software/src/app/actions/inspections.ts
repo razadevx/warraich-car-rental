@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { vehicleInspectionSchema } from "@/lib/validations/booking";
 import { recordPaymentAction } from "@/app/actions/payments";
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activity";
 
 export async function submitVehicleInspectionAction(input: {
   bookingId: string;
@@ -118,6 +119,16 @@ export async function submitVehicleInspectionAction(input: {
 
     revalidatePath("/admin/bookings");
     revalidatePath("/admin/payments");
+    await logActivity({
+      userId: staff.id,
+      userName: staff.name,
+      userRole: staff.role,
+      module: "INSPECTION",
+      action: "CREATED",
+      entityId: inspection.id,
+      entityLabel: booking.bookingReference,
+      description: `Completed ${input.inspectionType === "PRE_RENTAL" ? "Pre-Rental" : "Post-Rental"} inspection for ${booking.car.make} ${booking.car.model} (${booking.car.registrationNumber}) — ${input.isVehicleApproved ? "PASSED" : "ISSUES FLAGGED"}${input.oilChanged ? ` + Mobil Oil Changed (PKR ${Number(input.oilCost || 0).toLocaleString()})` : ""}`,
+    });
     revalidatePath("/admin/maintenance");
     revalidatePath("/admin");
 
