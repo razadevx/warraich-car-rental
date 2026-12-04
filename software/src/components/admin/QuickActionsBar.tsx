@@ -394,7 +394,7 @@ export function QuickActionsBar({
               key={s.id}
               type="button"
               onClick={() => openModal(s.id)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold shadow-xs transition whitespace-nowrap ${s.color}`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold shadow-sm transition whitespace-nowrap ${s.color}`}
             >
               <Plus className="w-3 h-3" />
               <Icon className="w-3.5 h-3.5" />

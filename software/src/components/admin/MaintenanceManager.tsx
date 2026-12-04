@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import {
   Wrench,
@@ -22,7 +23,12 @@ interface MaintenanceManagerProps {
 }
 
 export function MaintenanceManager({ initialRecords, cars }: MaintenanceManagerProps) {
+  const router = useRouter();
   const [records, setRecords] = useState(initialRecords);
+
+  useEffect(() => {
+    setRecords(initialRecords);
+  }, [initialRecords]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [carId, setCarId] = useState(cars[0]?.id || "");
 
@@ -68,12 +74,12 @@ export function MaintenanceManager({ initialRecords, cars }: MaintenanceManagerP
     }
 
     setIsModalOpen(false);
-    window.location.reload();
+    router.refresh();
   };
 
   const handleStatusChange = async (recordId: string, newStatus: MaintenanceStatus) => {
     await updateMaintenanceStatusAction(recordId, newStatus);
-    window.location.reload();
+    router.refresh();
   };
 
   const [deletingMaintenanceId, setDeletingMaintenanceId] = useState<string | null>(null);

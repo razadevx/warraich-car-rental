@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import {
   CreditCard,
@@ -45,7 +46,12 @@ export function PaymentLedgerManager({
   cars,
   userRole,
 }: PaymentLedgerManagerProps) {
+  const router = useRouter();
   const [payments, setPayments] = useState(initialPayments);
+
+  useEffect(() => {
+    setPayments(initialPayments);
+  }, [initialPayments]);
   const [activeTab, setActiveTab] = useState("ALL");
   const [searchTerm, setSearchTerm] = useState("");
   const [methodFilter, setMethodFilter] = useState("ALL");
@@ -178,7 +184,7 @@ export function PaymentLedgerManager({
     }
 
     setIsAddPaymentModalOpen(false);
-    window.location.reload();
+    router.refresh();
   };
 
   // Submit Parking Registration
@@ -206,7 +212,7 @@ export function PaymentLedgerManager({
     }
 
     setIsRegisterParkingModalOpen(false);
-    window.location.reload();
+    router.refresh();
   };
 
   // Handle Delete Payment
@@ -737,7 +743,7 @@ export function PaymentLedgerManager({
                   }}
                   className={`py-2 text-xs font-bold rounded-lg transition ${
                     paymentDirection === "INFLOW"
-                      ? "bg-emerald-600 text-white shadow-xs"
+                      ? "bg-emerald-600 text-white shadow-sm"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -751,7 +757,7 @@ export function PaymentLedgerManager({
                   }}
                   className={`py-2 text-xs font-bold rounded-lg transition ${
                     paymentDirection === "OUTFLOW"
-                      ? "bg-red-600 text-white shadow-xs"
+                      ? "bg-red-600 text-white shadow-sm"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { formatCurrency } from "@/lib/utils";
 import {
   Car,
@@ -30,7 +31,12 @@ interface FleetManagerProps {
 }
 
 export function FleetManager({ initialCars }: FleetManagerProps) {
+  const router = useRouter();
   const [cars, setCars] = useState(initialCars);
+
+  useEffect(() => {
+    setCars(initialCars);
+  }, [initialCars]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
@@ -149,8 +155,7 @@ export function FleetManager({ initialCars }: FleetManagerProps) {
     }
 
     setIsModalOpen(false);
-    // Reload page to reflect database changes cleanly
-    window.location.reload();
+    router.refresh();
   };
 
   const handleTogglePublish = async (carId: string, currentVal: boolean) => {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import {
   Users,
@@ -24,7 +25,12 @@ interface CustomerManagerProps {
 }
 
 export function CustomerManager({ initialCustomers }: CustomerManagerProps) {
+  const router = useRouter();
   const [customers, setCustomers] = useState(initialCustomers);
+
+  useEffect(() => {
+    setCustomers(initialCustomers);
+  }, [initialCustomers]);
   const [searchTerm, setSearchTerm] = useState("");
 
   const [selectedCustomer, setSelectedCustomer] = useState<any | null>(null);
@@ -119,7 +125,7 @@ export function CustomerManager({ initialCustomers }: CustomerManagerProps) {
     }
 
     setIsAddModalOpen(false);
-    window.location.reload();
+    router.refresh();
   };
 
   const filteredCustomers = customers.filter((c) => {

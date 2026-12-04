@@ -223,7 +223,7 @@ export function TrashManager({ initialItems }: TrashManagerProps) {
           <button
             onClick={handleEmptyTrash}
             disabled={isEmptying}
-            className="inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition shrink-0"
+            className="inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm transition shrink-0"
           >
             {isEmptying ? (
               <Loader2 className="w-4 h-4 animate-spin" />

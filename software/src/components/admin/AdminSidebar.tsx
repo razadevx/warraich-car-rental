@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -20,6 +20,7 @@ import {
   ExternalLink,
   Menu,
   X,
+  Loader2,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import {
@@ -50,6 +51,11 @@ export function AdminShell({
 }: AdminShellProps) {
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNavigatingTo(null);
+  }, [pathname]);
 
   const navItems = [
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
@@ -128,23 +134,32 @@ export function AdminShell({
             item.href === "/admin"
               ? pathname === "/admin"
               : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const isLoadingLink = navigatingTo === item.href && !isActive;
           return (
             <Link
               key={item.href}
               href={item.href}
-              onClick={onNavigate}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all ${
+              onClick={() => {
+                if (pathname !== item.href) setNavigatingTo(item.href);
+                if (onNavigate) onNavigate();
+              }}
+              className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all ${
                 isActive
                   ? "bg-brand-600 text-white font-semibold shadow-sm shadow-brand-900/40"
                   : "text-slate-400 hover:text-white hover:bg-slate-800/70"
               }`}
             >
-              <Icon
-                className={`w-4 h-4 shrink-0 ${
-                  isActive ? "text-white" : "text-slate-400"
-                }`}
-              />
-              <span className="truncate">{item.label}</span>
+              <span className="flex items-center gap-3 min-w-0">
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${
+                    isActive ? "text-white" : "text-slate-400"
+                  }`}
+                />
+                <span className="truncate">{item.label}</span>
+              </span>
+              {isLoadingLink && (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-300 shrink-0" />
+              )}
             </Link>
           );
         })}
@@ -191,6 +206,12 @@ export function AdminShell({
 
   return (
     <div className="min-h-screen flex bg-slate-50/90 text-slate-900">
+      {/* Top Route Navigation Loading Bar */}
+      {navigatingTo && (
+        <div className="fixed top-0 left-0 right-0 z-[70] h-0.5 bg-brand-100 overflow-hidden print:hidden">
+          <div className="h-full bg-brand-600 w-2/3 animate-pulse rounded-r-full" />
+        </div>
+      )}
       {/* Desktop Sticky Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen print:hidden">
         <SidebarContent />

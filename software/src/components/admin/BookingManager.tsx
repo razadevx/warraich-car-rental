@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import {
@@ -32,7 +32,11 @@ import {
   ClipboardCheck,
   Trash2,
 } from "lucide-react";
-import { updateBookingStatusAction, deleteBookingAction } from "@/app/actions/bookings";
+import {
+  updateBookingStatusAction,
+  deleteBookingAction,
+  createAdminBookingAction,
+} from "@/app/actions/bookings";
 import { recordPaymentAction } from "@/app/actions/payments";
 import { submitVehicleInspectionAction } from "@/app/actions/inspections";
 import { createInvoiceFromBookingAction } from "@/app/actions/invoices";
@@ -41,15 +45,82 @@ import { BookingStatus, PaymentMethod, PaymentType } from "@/types";
 interface BookingManagerProps {
   initialBookings: Array<any>;
   cars: Array<any>;
+  customers?: Array<any>;
+  initialStatus?: string;
+  initialSearch?: string;
 }
 
-export function BookingManager({ initialBookings, cars }: BookingManagerProps) {
+export function BookingManager({
+  initialBookings,
+  cars,
+  customers = [],
+  initialStatus = "ALL",
+  initialSearch = "",
+}: BookingManagerProps) {
   const router = useRouter();
   const [bookings, setBookings] = useState(initialBookings);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
+  const [statusFilter, setStatusFilter] = useState(initialStatus);
   const [durationFilter, setDurationFilter] = useState("ALL");
   const [generatingInvoiceId, setGeneratingInvoiceId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setBookings(initialBookings);
+  }, [initialBookings]);
+
+  useEffect(() => {
+    if (initialStatus) setStatusFilter(initialStatus);
+  }, [initialStatus]);
+
+  useEffect(() => {
+    if (initialSearch !== undefined) setSearchTerm(initialSearch);
+  }, [initialSearch]);
+
+  // New Booking Modal state
+  const [isNewBookingOpen, setIsNewBookingOpen] = useState(false);
+  const [newBkCarId, setNewBkCarId] = useState(cars[0]?.id || "");
+  const [newBkName, setNewBkName] = useState("");
+  const [newBkPhone, setNewBkPhone] = useState("");
+  const [newBkEmail, setNewBkEmail] = useState("");
+  const [newBkCnic, setNewBkCnic] = useState("");
+  const [newBkPickupLoc, setNewBkPickupLoc] = useState("Ramtalai Chowk, Gujrat Hub");
+  const [newBkReturnLoc, setNewBkReturnLoc] = useState("Ramtalai Chowk, Gujrat Hub");
+  const [newBkPickupDt, setNewBkPickupDt] = useState(() => new Date().toISOString().slice(0, 16));
+  const [newBkReturnDt, setNewBkReturnDt] = useState(() =>
+    new Date(Date.now() + 86400000).toISOString().slice(0, 16)
+  );
+  const [newBkNotes, setNewBkNotes] = useState("");
+  const [isCreatingBooking, setIsCreatingBooking] = useState(false);
+
+  const handleCreateNewBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsCreatingBooking(true);
+    setActionError(null);
+    const res = await createAdminBookingAction({
+      carId: newBkCarId,
+      pickupDateTime: newBkPickupDt,
+      returnDateTime: newBkReturnDt,
+      pickupLocation: newBkPickupLoc,
+      returnLocation: newBkReturnLoc,
+      fullName: newBkName,
+      phone: newBkPhone,
+      email: newBkEmail,
+      nationalIdOrPassport: newBkCnic,
+      customerNotes: newBkNotes,
+    });
+    setIsCreatingBooking(false);
+    if (!res.success) {
+      setActionError(res.error || "Failed to create booking");
+      return;
+    }
+    setIsNewBookingOpen(false);
+    setNewBkName("");
+    setNewBkPhone("");
+    setNewBkEmail("");
+    setNewBkCnic("");
+    setNewBkNotes("");
+    router.refresh();
+  };
 
   const handleGenerateInvoice = async (b: any) => {
     setGeneratingInvoiceId(b.id);
@@ -194,7 +265,7 @@ export function BookingManager({ initialBookings, cars }: BookingManagerProps) {
     }
 
     setTransitioningBooking(null);
-    window.location.reload();
+    router.refresh();
   };
 
   const handleRecordPayment = async (e: React.FormEvent) => {
@@ -219,7 +290,7 @@ export function BookingManager({ initialBookings, cars }: BookingManagerProps) {
     }
 
     setPaymentBooking(null);
-    window.location.reload();
+    router.refresh();
   };
 
   const handleSubmitInspection = async (e: React.FormEvent) => {
@@ -259,7 +330,7 @@ export function BookingManager({ initialBookings, cars }: BookingManagerProps) {
     }
 
     setInspectingBooking(null);
-    window.location.reload();
+    router.refresh();
   };
 
   const filteredBookings = bookings.filter((b) => {
@@ -320,45 +391,184 @@ export function BookingManager({ initialBookings, cars }: BookingManagerProps) {
     }
   };
 
+  const bookingStats = useMemo(() => {
+    const total = bookings.length;
+    const pending = bookings.filter((b) => b.status === "PENDING").length;
+    const confirmed = bookings.filter((b) => b.status === "CONFIRMED").length;
+    const active = bookings.filter((b) => b.status === "ACTIVE").length;
+    const completed = bookings.filter((b) => b.status === "COMPLETED").length;
+    const cancelled = bookings.filter((b) => b.status === "CANCELLED").length;
+    const monthly = bookings.filter(
+      (b) => getRentalDays(b.pickupDateTime, b.returnDateTime) >= 30
+    ).length;
+    const receivable = bookings
+      .filter((b) => b.status !== "CANCELLED")
+      .reduce(
+        (sum, b) => sum + Math.max(0, Number(b.totalAmount) - Number(b.amountPaid)),
+        0
+      );
+    return {
+      total,
+      pending,
+      confirmed,
+      active,
+      completed,
+      cancelled,
+      monthly,
+      receivable,
+    };
+  }, [bookings]);
+
   return (
     <div className="space-y-6">
-      {/* Top Filter Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3 flex-1">
-          <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+      {/* KPI Summary Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+        <button
+          type="button"
+          onClick={() => setStatusFilter("ALL")}
+          className="text-left bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-slate-300 shadow-sm transition flex flex-col justify-between gap-2"
+        >
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Total Bookings
+          </div>
+          <div className="text-2xl font-black text-slate-900 tabular-nums">
+            {bookingStats.total}
+          </div>
+          <div className="text-[11px] text-slate-500">All active reservations</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("PENDING")}
+          className="text-left bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-amber-300 shadow-sm transition flex flex-col justify-between gap-2"
+        >
+          <div className="text-[11px] font-bold uppercase tracking-wider text-amber-600">
+            Pending Review
+          </div>
+          <div className="text-2xl font-black text-amber-600 tabular-nums">
+            {bookingStats.pending}
+          </div>
+          <div className="text-[11px] text-slate-500">Awaiting approval</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("ACTIVE")}
+          className="text-left bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-emerald-300 shadow-sm transition flex flex-col justify-between gap-2"
+        >
+          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">
+            Active On Road
+          </div>
+          <div className="text-2xl font-black text-emerald-600 tabular-nums">
+            {bookingStats.active}
+          </div>
+          <div className="text-[11px] text-slate-500">Currently dispatched</div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDurationFilter("MONTHLY")}
+          className="text-left bg-white p-4 rounded-2xl border border-slate-200/90 hover:border-purple-300 shadow-sm transition flex flex-col justify-between gap-2"
+        >
+          <div className="text-[11px] font-bold uppercase tracking-wider text-purple-600">
+            Monthly Rentals
+          </div>
+          <div className="text-2xl font-black text-purple-600 tabular-nums">
+            {bookingStats.monthly}
+          </div>
+          <div className="text-[11px] text-slate-500">30+ day Mobil Oil SOP</div>
+        </button>
+
+        <div className="col-span-2 md:col-span-1 bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col justify-between gap-2">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Receivable Due
+          </div>
+          <div className="text-xl font-black text-slate-900 tabular-nums truncate">
+            {formatCurrency(bookingStats.receivable, "PKR")}
+          </div>
+          <div className="text-[11px] text-amber-600 font-semibold">
+            Uncollected balances
+          </div>
+        </div>
+      </div>
+
+      {/* Two-Row Filter & Action Toolbar */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div className="px-4 pt-3 pb-2.5 border-b border-slate-100 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {[
+              { id: "ALL", label: "All", count: bookingStats.total },
+              { id: "PENDING", label: "Pending", count: bookingStats.pending },
+              { id: "CONFIRMED", label: "Confirmed", count: bookingStats.confirmed },
+              { id: "ACTIVE", label: "Active", count: bookingStats.active },
+              { id: "COMPLETED", label: "Completed", count: bookingStats.completed },
+              { id: "CANCELLED", label: "Cancelled", count: bookingStats.cancelled },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+                  statusFilter === tab.id
+                    ? "bg-slate-900 text-white shadow-sm"
+                    : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
+                    statusFilter === tab.id
+                      ? "bg-white/15 text-white"
+                      : "bg-white text-slate-500"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActionError(null);
+              setIsNewBookingOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Booking</span>
+          </button>
+        </div>
+
+        <div className="p-3.5 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search reference, customer, phone, car..."
+              placeholder="Search reference, customer, phone, car, plate..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-900 bg-white"
+              className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 bg-white transition"
             />
           </div>
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:ring-2 focus:ring-slate-900 bg-white font-semibold"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="PENDING">Pending Review</option>
-            <option value="CONFIRMED">Confirmed</option>
-            <option value="ACTIVE">Active Rental</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
+          <div className="flex items-center justify-between sm:justify-end gap-3">
+            <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+              Showing <span className="font-bold text-slate-900">{filteredBookings.length}</span> of {bookings.length}
+            </span>
 
-          <select
-            value={durationFilter}
-            onChange={(e) => setDurationFilter(e.target.value)}
-            className="text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:ring-2 focus:ring-slate-900 bg-white font-semibold text-slate-700"
-          >
-            <option value="ALL">All Rental Types</option>
-            <option value="SHORT">Short-Term (1-3 Days)</option>
-            <option value="MONTHLY">Monthly Rentals (30+ Days)</option>
-            <option value="WEEKLY">Weekly / Multi-Day</option>
-          </select>
+            <select
+              value={durationFilter}
+              onChange={(e) => setDurationFilter(e.target.value)}
+              className="text-xs rounded-xl border border-slate-200 py-2 px-3 focus:outline-none focus:ring-2 focus:ring-brand-500/20 bg-white font-semibold text-slate-700"
+            >
+              <option value="ALL">All Rental Types</option>
+              <option value="SHORT">Short-Term (1-3 Days)</option>
+              <option value="WEEKLY">Weekly / Multi-Day</option>
+              <option value="MONTHLY">Monthly Rentals (30+ Days)</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -378,7 +588,15 @@ export function BookingManager({ initialBookings, cars }: BookingManagerProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredBookings.map((b) => {
+              {filteredBookings.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center text-slate-400 font-medium">
+                    <CalendarCheck className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-1" />
+                    No bookings found matching your current filters.
+                  </td>
+                </tr>
+              ) : (
+                filteredBookings.map((b) => {
                 const total = Number(b.totalAmount);
                 const paid = Number(b.amountPaid);
                 const balance = total - paid;
@@ -395,6 +613,12 @@ export function BookingManager({ initialBookings, cars }: BookingManagerProps) {
                       </div>
                       <div className="font-semibold text-slate-800 mt-0.5">{b.customer.fullName}</div>
                       <div className="text-[11px] text-slate-500">{b.customer.phone}</div>
+                      {b.invoices && b.invoices.length > 0 && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-brand-50 text-brand-700 border border-brand-200/70 rounded text-[9px] font-bold mt-1 font-mono">
+                          <Receipt className="w-2.5 h-2.5" />
+                          {b.invoices[0].invoiceNumber}
+                        </span>
+                      )}
                     </td>
 
                     <td className="py-3.5 px-4">
@@ -477,108 +701,111 @@ export function BookingManager({ initialBookings, cars }: BookingManagerProps) {
 
                     <td className="py-3.5 px-4">{getStatusBadge(b.status)}</td>
 
-                    <td className="py-3.5 px-4 text-right space-x-1">
-                      {/* Vehicle Inspection Procedure Button */}
-                      <button
-                        onClick={() => openInspectionModal(b)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1 ${
-                          isMonthly && !latestInspection
-                            ? "bg-purple-600 hover:bg-purple-700 text-white animate-pulse"
-                            : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                        }`}
-                        title="Conduct Vehicle Health & Mobil Oil Procedure"
-                      >
-                        <Wrench className="w-3 h-3" />
-                        <span>Inspect / Oil</span>
-                      </button>
-
-                      <button
-                        onClick={() => setSelectedBooking(b)}
-                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] transition"
-                      >
-                        Details
-                      </button>
-
-                      {b.status === "PENDING" && (
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {/* Vehicle Inspection Procedure Button */}
                         <button
-                          onClick={() => {
-                            setTransitioningBooking(b);
-                            setTargetStatus("CONFIRMED");
-                            setActionError(null);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow-sm transition"
+                          onClick={() => openInspectionModal(b)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1 ${
+                            isMonthly && !latestInspection
+                              ? "bg-purple-600 hover:bg-purple-700 text-white animate-pulse"
+                              : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                          }`}
+                          title="Conduct Vehicle Health & Mobil Oil Procedure"
                         >
-                          Approve
+                          <Wrench className="w-3 h-3" />
+                          <span>Inspect / Oil</span>
                         </button>
-                      )}
 
-                      {b.status === "CONFIRMED" && (
                         <button
-                          onClick={() => {
-                            setTransitioningBooking(b);
-                            setTargetStatus("ACTIVE");
-                            setActionError(null);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-sm transition"
+                          onClick={() => setSelectedBooking(b)}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] transition"
                         >
-                          Handover
+                          Details
                         </button>
-                      )}
 
-                      {b.status === "ACTIVE" && (
-                        <button
-                          onClick={() => {
-                            setTransitioningBooking(b);
-                            setTargetStatus("COMPLETED");
-                            setActionError(null);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-[11px] shadow-sm transition"
-                        >
-                          Return
-                        </button>
-                      )}
-
-                      <button
-                        onClick={() => {
-                          setPaymentBooking(b);
-                          setPaymentAmount(balance > 0 ? balance : 10000);
-                          setActionError(null);
-                        }}
-                        className="p-1 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition"
-                        title="Record payment"
-                      >
-                        <CreditCard className="w-4 h-4" />
-                      </button>
-
-                      <button
-                        onClick={() => handleGenerateInvoice(b)}
-                        disabled={generatingInvoiceId === b.id}
-                        className="p-1 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition"
-                        title="Generate / View Proforma Invoice"
-                      >
-                        {generatingInvoiceId === b.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-brand-600" />
-                        ) : (
-                          <Receipt className="w-4 h-4" />
+                        {b.status === "PENDING" && (
+                          <button
+                            onClick={() => {
+                              setTransitioningBooking(b);
+                              setTargetStatus("CONFIRMED");
+                              setActionError(null);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow-sm transition"
+                          >
+                            Approve
+                          </button>
                         )}
-                      </button>
 
-                      <button
-                        onClick={() => handleDeleteBooking(b)}
-                        disabled={deletingBookingId === b.id}
-                        className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition"
-                        title="Move Booking to Trash"
-                      >
-                        {deletingBookingId === b.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-red-600" />
-                        ) : (
-                          <Trash2 className="w-4 h-4" />
+                        {b.status === "CONFIRMED" && (
+                          <button
+                            onClick={() => {
+                              setTransitioningBooking(b);
+                              setTargetStatus("ACTIVE");
+                              setActionError(null);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-sm transition"
+                          >
+                            Handover
+                          </button>
                         )}
-                      </button>
+
+                        {b.status === "ACTIVE" && (
+                          <button
+                            onClick={() => {
+                              setTransitioningBooking(b);
+                              setTargetStatus("COMPLETED");
+                              setActionError(null);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-[11px] shadow-sm transition"
+                          >
+                            Return
+                          </button>
+                        )}
+
+                        <button
+                          onClick={() => {
+                            setPaymentBooking(b);
+                            setPaymentAmount(balance > 0 ? balance : 10000);
+                            setActionError(null);
+                          }}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition"
+                          title="Record payment"
+                        >
+                          <CreditCard className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          onClick={() => handleGenerateInvoice(b)}
+                          disabled={generatingInvoiceId === b.id}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition"
+                          title="Generate / View Proforma Invoice"
+                        >
+                          {generatingInvoiceId === b.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin text-brand-600" />
+                          ) : (
+                            <Receipt className="w-4 h-4" />
+                          )}
+                        </button>
+
+                        <button
+                          onClick={() => handleDeleteBooking(b)}
+                          disabled={deletingBookingId === b.id}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition"
+                          title="Move Booking to Trash"
+                        >
+                          {deletingBookingId === b.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin text-red-600" />
+                          ) : (
+                            <Trash2 className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
-              })}
+              })
+              )}
             </tbody>
           </table>
         </div>
@@ -1107,7 +1334,7 @@ export function BookingManager({ initialBookings, cars }: BookingManagerProps) {
               <div className="flex gap-2">
                 <button
                   onClick={() => openInspectionModal(selectedBooking)}
-                  className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1 shadow-xs"
+                  className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm"
                 >
                   <Wrench className="w-3.5 h-3.5" />
                   <span>Inspect Vehicle / Oil</span>
@@ -1129,7 +1356,7 @@ export function BookingManager({ initialBookings, cars }: BookingManagerProps) {
                 <button
                   onClick={() => handleGenerateInvoice(selectedBooking)}
                   disabled={generatingInvoiceId === selectedBooking.id}
-                  className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1 shadow-xs transition"
+                  className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1 shadow-sm transition"
                 >
                   {generatingInvoiceId === selectedBooking.id ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1441,6 +1668,215 @@ export function BookingManager({ initialBookings, cars }: BookingManagerProps) {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* NEW BOOKING MODAL                                                         */}
+      {/* ========================================================================= */}
+      {isNewBookingOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsNewBookingOpen(false);
+          }}
+        >
+          <div className="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-slate-100 bg-white">
+              <div className="flex items-center gap-2">
+                <CalendarCheck className="w-5 h-5 text-brand-600" />
+                <div>
+                  <h3 className="text-base font-black text-slate-900">Create New Reservation</h3>
+                  <p className="text-xs text-slate-500">
+                    Book a vehicle directly with real-time conflict & maintenance checks.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsNewBookingOpen(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-6">
+              {actionError && (
+                <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{actionError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleCreateNewBooking} className="space-y-4 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Select Vehicle *</label>
+                  <select
+                    required
+                    value={newBkCarId}
+                    onChange={(e) => setNewBkCarId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 p-2.5 bg-white font-semibold"
+                  >
+                    {cars.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.make} {c.model} ({c.registrationNumber}) — {formatCurrency(c.dailyRate)}/day
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {customers.length > 0 && (
+                  <div>
+                    <label className="block font-bold text-slate-500 mb-1">
+                      Prefill Existing Customer (Optional)
+                    </label>
+                    <select
+                      defaultValue=""
+                      onChange={(e) => {
+                        const c = customers.find((x) => x.id === e.target.value);
+                        if (c) {
+                          setNewBkName(c.fullName);
+                          setNewBkPhone(c.phone);
+                          setNewBkEmail(c.email);
+                          setNewBkCnic(c.drivingLicenceDetails || "");
+                        }
+                      }}
+                      className="w-full rounded-xl border border-slate-200 p-2.5 bg-slate-50"
+                    >
+                      <option value="">-- Enter new or select from CRM --</option>
+                      {customers.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.fullName} ({c.phone})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Customer Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={newBkName}
+                      onChange={(e) => setNewBkName(e.target.value)}
+                      placeholder="Full name"
+                      className="w-full rounded-xl border border-slate-200 p-2.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Phone Number *</label>
+                    <input
+                      type="text"
+                      required
+                      value={newBkPhone}
+                      onChange={(e) => setNewBkPhone(e.target.value)}
+                      placeholder="0300 1234567"
+                      className="w-full rounded-xl border border-slate-200 p-2.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Pickup Date & Time *</label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={newBkPickupDt}
+                      onChange={(e) => setNewBkPickupDt(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 p-2.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Return Date & Time *</label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={newBkReturnDt}
+                      onChange={(e) => setNewBkReturnDt(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 p-2.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Pickup Location</label>
+                    <input
+                      type="text"
+                      value={newBkPickupLoc}
+                      onChange={(e) => setNewBkPickupLoc(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 p-2.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Return Location</label>
+                    <input
+                      type="text"
+                      value={newBkReturnLoc}
+                      onChange={(e) => setNewBkReturnLoc(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 p-2.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">CNIC / License</label>
+                    <input
+                      type="text"
+                      value={newBkCnic}
+                      onChange={(e) => setNewBkCnic(e.target.value)}
+                      placeholder="34201-XXXXXXX-X"
+                      className="w-full rounded-xl border border-slate-200 p-2.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Customer Email</label>
+                    <input
+                      type="email"
+                      value={newBkEmail}
+                      onChange={(e) => setNewBkEmail(e.target.value)}
+                      placeholder="Optional"
+                      className="w-full rounded-xl border border-slate-200 p-2.5"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Notes</label>
+                  <input
+                    type="text"
+                    value={newBkNotes}
+                    onChange={(e) => setNewBkNotes(e.target.value)}
+                    placeholder="Driver, route, or special instructions..."
+                    className="w-full rounded-xl border border-slate-200 p-2.5"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setIsNewBookingOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isCreatingBooking}
+                    className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold flex items-center gap-2 shadow-sm"
+                  >
+                    {isCreatingBooking && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>Create Booking</span>
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}

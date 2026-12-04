@@ -76,6 +76,12 @@ export default async function AdminCalendarPage({
 
         <div className="flex items-center gap-2">
           <Link
+            href="/admin/calendar"
+            className="text-xs font-bold px-3 py-1.5 bg-slate-900 text-white rounded-lg hover:bg-black transition"
+          >
+            Today
+          </Link>
+          <Link
             href={`/admin/calendar?month=${prevMonth}&year=${prevYear}`}
             className="p-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 transition"
           >
@@ -180,9 +186,33 @@ export default async function AdminCalendarPage({
                       <td
                         key={day}
                         title={cellTooltip}
-                        className={`py-2 px-1 text-center border-r transition cursor-pointer text-[10px] font-bold ${cellColor}`}
+                        className={`p-0 text-center border-r transition text-[10px] font-bold ${cellColor} ${
+                          !activeBooking &&
+                          !activeMaint &&
+                          year === currentDate.getFullYear() &&
+                          month === currentDate.getMonth() &&
+                          day === currentDate.getDate()
+                            ? "bg-brand-50/60"
+                            : ""
+                        }`}
                       >
-                        {activeBooking ? "●" : activeMaint ? "■" : ""}
+                        {activeBooking ? (
+                          <Link
+                            href={`/admin/bookings?search=${activeBooking.bookingReference}`}
+                            className="block w-full h-full py-2 px-1 hover:opacity-80"
+                          >
+                            ●
+                          </Link>
+                        ) : activeMaint ? (
+                          <Link
+                            href="/admin/maintenance"
+                            className="block w-full h-full py-2 px-1 hover:opacity-80"
+                          >
+                            ■
+                          </Link>
+                        ) : (
+                          <span className="block py-2 px-1">&nbsp;</span>
+                        )}
                       </td>
                     );
                   })}

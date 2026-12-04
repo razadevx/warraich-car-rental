@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import {
   CircleParking,
@@ -29,7 +30,12 @@ interface ParkingManagerProps {
 }
 
 export function ParkingManager({ initialRecords }: ParkingManagerProps) {
+  const router = useRouter();
   const [records, setRecords] = useState(initialRecords);
+
+  useEffect(() => {
+    setRecords(initialRecords);
+  }, [initialRecords]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
@@ -110,7 +116,7 @@ export function ParkingManager({ initialRecords }: ParkingManagerProps) {
     }
 
     setIsRegisterModalOpen(false);
-    window.location.reload();
+    router.refresh();
   };
 
   // Submit Collect Fee
@@ -143,13 +149,13 @@ export function ParkingManager({ initialRecords }: ParkingManagerProps) {
     }
 
     setCollectingRecord(null);
-    window.location.reload();
+    router.refresh();
   };
 
   // Update Status
   const handleStatusChange = async (id: string, status: string) => {
     await updateParkingRecordStatusAction(id, status);
-    window.location.reload();
+    router.refresh();
   };
 
   // Open Collect Modal helper
@@ -396,7 +402,7 @@ export function ParkingManager({ initialRecords }: ParkingManagerProps) {
                       <td className="py-3.5 px-4 text-right space-x-1">
                         <button
                           onClick={() => openCollectModal(r)}
-                          className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-xs transition"
+                          className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-sm transition"
                         >
                           <Banknote className="w-3.5 h-3.5" />
                           <span>Collect Fee</span>
