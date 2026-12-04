@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
 import {
   Receipt,
@@ -54,7 +55,9 @@ export function InvoiceManager({
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
+  const [mounted, setMounted] = useState(false);
   useEffect(() => {
+    setMounted(true);
     setInvoices(initialInvoices);
   }, [initialInvoices]);
 
@@ -1203,16 +1206,18 @@ export function InvoiceManager({
       {/* ========================================================================= */}
       {/* MODAL 2: PRINTABLE PROFORMA INVOICE VOUCHER (CLIENT EXCEL SPECIFICATION)  */}
       {/* ========================================================================= */}
-      {selectedInvoice && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedInvoice(null);
-          }}
-        >
-          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden print:max-h-none print:shadow-none print:border-none">
-            {/* Pinned Top Toolbar (Always Visible, Hidden when printing) */}
-            <div className="shrink-0 px-6 py-4 flex items-center justify-between gap-2 border-b border-slate-200 bg-white print:hidden">
+      {mounted &&
+        selectedInvoice &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-sm"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedInvoice(null);
+            }}
+          >
+            <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden print:max-h-none print:shadow-none print:border-none">
+              {/* Pinned Top Toolbar (Always Visible, Hidden when printing) */}
+              <div className="shrink-0 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white print:hidden">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xs font-extrabold text-slate-600 uppercase tracking-wider truncate">
                   {isFinalInvoice(selectedInvoice)
@@ -1722,8 +1727,9 @@ export function InvoiceManager({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

@@ -232,7 +232,7 @@ export function AdminShell({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 print:hidden">
+        <header className="h-16 border-b border-slate-200/90 bg-white px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.03)] print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

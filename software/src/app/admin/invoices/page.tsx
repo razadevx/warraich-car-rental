@@ -61,10 +61,13 @@ export default async function AdminInvoicesPage() {
     orderBy: { fullName: "asc" },
   });
 
+  const serializedInvoices = JSON.parse(JSON.stringify(invoices));
+  const serializedBookings = JSON.parse(JSON.stringify(bookings));
+
   return (
     <InvoiceManager
-      initialInvoices={invoices}
-      bookings={bookings}
+      initialInvoices={serializedInvoices}
+      bookings={serializedBookings}
       cars={cars.map((c) => ({ ...c, dailyRate: Number(c.dailyRate) }))}
       customers={customers}
       userRole={user.role}
